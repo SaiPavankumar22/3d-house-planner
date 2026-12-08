@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Polygon } from 'geojson'
 import { DrawToolbar } from './components/DrawToolbar'
 import { EnvelopePanel } from './components/EnvelopePanel'
-import { MapView, type DrawToolMode } from './components/MapView'
+import { MapView, type ContextStatus, type DrawToolMode } from './components/MapView'
 import { RulesPanel } from './components/RulesPanel'
 import { loadLupZone } from './data/loadLupZone'
 import { loadStudyArea } from './data/loadStudyArea'
@@ -24,6 +24,7 @@ function App() {
   const [areaM2, setAreaM2] = useState<number | null>(null)
   const [frontEdgeIndex, setFrontEdgeIndex] = useState<number | null>(null)
   const [roadWidthM, setRoadWidthM] = useState(12)
+  const [contextStatus, setContextStatus] = useState<ContextStatus>('idle')
   const clearDrawRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -90,11 +91,11 @@ function App() {
     <div className="app-shell">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Bangkok plot feasibility · P3 envelope</p>
+          <p className="eyebrow">Bangkok plot feasibility · P4 site context</p>
           <h1>Phra Khanong · ย.2 (Y2)</h1>
           <p className="subtitle">
-            Draw a plot inside the green zone. The amber footprint is the
-            setback envelope. Move road width to change the front inset.
+            Neighbouring buildings come from OpenStreetMap. The amber volume is
+            the setback envelope. Drag to orbit; road width still changes the massing.
           </p>
         </div>
       </header>
@@ -117,6 +118,8 @@ function App() {
               studyArea={studyArea}
               lup={lup}
               footprint={result?.footprint2d ?? null}
+              envelopeHeightM={result?.achievableHeightM ?? 0}
+              onContextStatus={setContextStatus}
               toolMode={toolMode}
               frontEdgeIndex={frontEdgeIndex}
               onPlotChange={onPlotChange}
@@ -135,6 +138,15 @@ function App() {
           ) : null}
           {lookup.status === 'outside' ? (
             <p className="map-hint warn">Outside study area — redraw inside the green zone.</p>
+          ) : null}
+          {contextStatus === 'loading' ? (
+            <p className="map-hint context">Loading site context…</p>
+          ) : null}
+          {contextStatus === 'error' ? (
+            <p className="map-hint warn">Site context failed to load. The map still works without neighbour buildings.</p>
+          ) : null}
+          {contextStatus === 'ready' ? (
+            <p className="map-hint context">Context buildings © OpenStreetMap contributors</p>
           ) : null}
         </div>
         <div className="side-stack">

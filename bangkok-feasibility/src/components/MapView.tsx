@@ -17,6 +17,10 @@ import {
   plotAreaM2,
   ringEdgeCount,
 } from '../geo/plotMetrics'
+import { centerInsideCache, emptyBuildings, loadOsmBuildings } from '../data/osmCache'
+import { createEnvelopeLayer, type EnvelopeLayerHandle } from '../layers/threeEnvelope'
+
+export type ContextStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export type DrawToolMode = 'polygon' | 'select' | 'front-edge'
 
@@ -24,6 +28,8 @@ type MapViewProps = {
   studyArea: StudyAreaBounds
   lup: LupFeatureCollection | null
   footprint: Polygon | null
+  envelopeHeightM: number
+  onContextStatus?: (status: ContextStatus) => void
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
   onPlotChange: (plot: Polygon | null, areaM2: number | null) => void
@@ -39,6 +45,8 @@ const FOOTPRINT_LINE = 'footprint-line'
 const LUP_SOURCE = 'lup-zone-source'
 const LUP_FILL = 'lup-zone-fill'
 const LUP_LINE = 'lup-zone-line'
+const OSM_SOURCE = 'osm-buildings'
+const OSM_LAYER = 'osm-buildings-extrusion'
 
 /** OpenFreeMap — free vector tiles, no API key. */
 const FREE_STYLE = 'https://tiles.openfreemap.org/styles/bright'
@@ -47,6 +55,8 @@ export function MapView({
   studyArea,
   lup,
   footprint,
+  envelopeHeightM,
+  onContextStatus,
   toolMode,
   frontEdgeIndex,
   onPlotChange,
@@ -61,11 +71,14 @@ export function MapView({
   const onPlotChangeRef = useRef(onPlotChange)
   const onFrontEdgeChangeRef = useRef(onFrontEdgeChange)
   const lupRef = useRef(lup)
+  const envelopeRef = useRef<EnvelopeLayerHandle | null>(null)
+  const onContextStatusRef = useRef(onContextStatus)
 
   toolModeRef.current = toolMode
   onPlotChangeRef.current = onPlotChange
   onFrontEdgeChangeRef.current = onFrontEdgeChange
   lupRef.current = lup
+  onContextStatusRef.current = onContextStatus
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
@@ -76,6 +89,8 @@ export function MapView({
       style: FREE_STYLE,
       center: studyArea.center,
       zoom: studyArea.defaultZoom,
+      pitch: 55,
+      bearing: -20,
       maxBounds: [
         [west - 0.01, south - 0.01],
         [east + 0.01, north + 0.01],
@@ -113,6 +128,32 @@ export function MapView({
 
     drawRef.current = draw
 
+    let contextRequest = 0
+    const refreshContext = () => {
+      const center = map.getCenter()
+      if (centerInsideCache(center.lng, center.lat)) return
+      const bounds = map.getBounds()
+      const requestId = ++contextRequest
+      onContextStatusRef.current?.('loading')
+      void loadOsmBuildings({
+        west: bounds.getWest(),
+        south: bounds.getSouth(),
+        east: bounds.getEast(),
+        north: bounds.getNorth(),
+      })
+        .then(({ data }) => {
+          if (requestId !== contextRequest) return
+          const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
+          if (!source) return
+          source.setData(data)
+          onContextStatusRef.current?.('ready')
+        })
+        .catch(() => {
+          if (requestId !== contextRequest) return
+          onContextStatusRef.current?.('error')
+        })
+    }
+
     const syncPlotFromSnapshot = () => {
       const snapshot = draw.getSnapshot()
       const poly = snapshot.find(
@@ -131,7 +172,11 @@ export function MapView({
       onPlotChangeRef.current(poly.geometry, plotAreaM2(poly.geometry))
     }
 
-    map.on('load', () => {
+    let styleReady = false
+    const onStyleReady = () => {
+      if (styleReady) return
+      styleReady = true
+      onContextStatusRef.current?.('loading')
       map.addSource(LUP_SOURCE, {
         type: 'geojson',
         data: lupRef.current ?? { type: 'FeatureCollection', features: [] },
@@ -169,7 +214,7 @@ export function MapView({
         source: FOOTPRINT_SOURCE,
         paint: {
           'fill-color': '#c45c26',
-          'fill-opacity': 0.35,
+          'fill-opacity': 0.12,
         },
       })
 
@@ -182,6 +227,33 @@ export function MapView({
           'line-width': 2,
         },
       })
+
+      map.addSource(OSM_SOURCE, {
+        type: 'geojson',
+        data: emptyBuildings(),
+      })
+
+      map.addLayer({
+        id: OSM_LAYER,
+        type: 'fill-extrusion',
+        source: OSM_SOURCE,
+        paint: {
+          'fill-extrusion-color': '#d5d0c6',
+          'fill-extrusion-height': ['coalesce', ['get', 'height'], 9],
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.82,
+        },
+      })
+
+      refreshContext()
+
+      try {
+        const envelope = createEnvelopeLayer(map)
+        envelopeRef.current = envelope
+        map.addLayer(envelope)
+      } catch (err) {
+        console.error('Envelope layer failed', err)
+      }
 
       map.addSource(FRONT_SOURCE, {
         type: 'geojson',
@@ -212,7 +284,10 @@ export function MapView({
           draw.setMode('polygon')
         },
       })
-    })
+    }
+
+    map.on('load', onStyleReady)
+    if (map.loaded()) onStyleReady()
 
     draw.on('finish', () => {
       syncPlotFromSnapshot()
@@ -234,9 +309,13 @@ export function MapView({
     }
 
     map.on('click', onMapClick)
+    map.on('moveend', refreshContext)
 
     return () => {
+      contextRequest += 1
       map.off('click', onMapClick)
+      map.off('load', onStyleReady)
+      map.off('moveend', refreshContext)
       try {
         draw.stop()
       } catch {
@@ -245,6 +324,7 @@ export function MapView({
       map.remove()
       mapRef.current = null
       drawRef.current = null
+      envelopeRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once for studyArea
   }, [studyArea])
@@ -285,6 +365,10 @@ export function MapView({
     if (!source) return
     source.setData(lup ?? { type: 'FeatureCollection', features: [] })
   }, [lup])
+
+  useEffect(() => {
+    envelopeRef.current?.setEnvelope(footprint, envelopeHeightM)
+  }, [footprint, envelopeHeightM])
 
   useEffect(() => {
     const map = mapRef.current

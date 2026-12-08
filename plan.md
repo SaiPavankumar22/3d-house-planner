@@ -524,8 +524,9 @@ Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** r
 | **3** | Add **`public/data/study-area-bounds.json`** from `docs/zone-scope.md` bbox; optional `maxBounds` on map | Done |
 | **4** | **P2:** provisional `lup-zone.geojson` + point-in-polygon (`zoneLookup.ts`); outside → clear message | Done (replace GeoJSON with real LUP cut later) |
 | **5** | **P3:** `runFeasibility` setbacks + FAR + height + open space; amber footprint; road-width slider | Done |
-| **6** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
-| **7** | MCP **`time_left`** after each phase | You |
-| **8** | Continue **§9** **P4→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
+| **6** | **P4:** Three.js envelope extrusion; OSM buildings via Overpass, cached per view; map pitch 55° | Done |
+| **7** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
+| **8** | MCP **`time_left`** after each phase | You |
+| **9** | Continue **§9** **P5→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
 
 No re-architecture needed; mock rules unblock engine and UI while LUP and transcription catch up.

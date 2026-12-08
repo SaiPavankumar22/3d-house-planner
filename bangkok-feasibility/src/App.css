@@ -133,6 +133,10 @@
   background: #fff4ec;
 }
 
+.map-hint.context {
+  bottom: 2.6rem;
+}
+
 .side-stack {
   border-left: 1px solid #d8d2c6;
   background: #faf7f1;
