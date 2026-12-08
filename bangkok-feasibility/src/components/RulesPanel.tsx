@@ -1,10 +1,12 @@
 import type { ZoneRules } from '../types/rules'
 import type { ZoneLookupResult } from '../types/zone'
+import { t, type Language, zoneMessage } from '../i18n'
 
 type RulesPanelProps = {
   rules: ZoneRules | null
   lookup: ZoneLookupResult
   loadError?: string | null
+  language: Language
 }
 
 function RuleRow({
@@ -32,11 +34,11 @@ function RuleRow({
   )
 }
 
-export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
+export function RulesPanel({ rules, lookup, loadError, language }: RulesPanelProps) {
   if (loadError) {
     return (
       <aside className="panel">
-        <h2>Zone rules</h2>
+        <h2>{t(language, 'zoneRules')}</h2>
         <p className="error">{loadError}</p>
       </aside>
     )
@@ -44,7 +46,7 @@ export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
 
   return (
     <aside className="panel">
-      <h2>Zone lookup</h2>
+      <h2>{t(language, 'zoneLookup')}</h2>
       <p
         className={
           lookup.status === 'outside'
@@ -54,19 +56,18 @@ export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
               : 'lookup-banner muted-banner'
         }
       >
-        {lookup.message}
+        {zoneMessage(language, lookup.status, lookup.provisional)}
       </p>
 
       {lookup.status === 'outside' ? (
         <p className="error">
-          Outside study area — no rules applied until the plot centroid sits
-          inside a zoning polygon.
+          {t(language, 'outsideNoRules')}
         </p>
       ) : null}
 
       {lookup.status !== 'inside' || !rules ? (
         lookup.status === 'no-plot' ? (
-          <p className="muted">Rules appear here after a plot matches ย.5.</p>
+          <p className="muted">{t(language, 'rulesAfterMatch')}</p>
         ) : null
       ) : (
         <>
@@ -82,10 +83,10 @@ export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
           {rules.mock || lookup.provisional ? (
             <p className="mock-banner">
               {rules.mock
-                ? 'Mock rules — replace numbers and clauses from MR 2556 before submit.'
+              ? t(language, 'mockRules')
                 : null}
               {lookup.provisional
-                ? ' LUP polygon is provisional until replaced with a real data.go.th cut.'
+                ? t(language, 'provisionalLup')
                 : null}
             </p>
           ) : null}
@@ -93,41 +94,41 @@ export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
           <p className="regulation">{rules.regulation}</p>
           <ul className="rule-list">
             <RuleRow
-              label="FAR max"
+              label={t(language, 'ruleFar')}
               value={rules.farMax.value}
               clause={rules.farMax.clause}
             />
             <RuleRow
-              label="Open space ratio min"
+              label={t(language, 'ruleOpenSpace')}
               value={rules.openSpaceRatioMin.value}
               clause={rules.openSpaceRatioMin.clause}
             />
             <RuleRow
-              label="Height max"
+              label={t(language, 'ruleHeight')}
               value={rules.heightMaxM.value}
               unit="m"
               clause={rules.heightMaxM.clause}
             />
             <RuleRow
-              label="Front setback"
+              label={t(language, 'ruleFront')}
               value={rules.setbacksM.front.value}
               unit="m"
               clause={rules.setbacksM.front.clause}
             />
             <RuleRow
-              label="Side setback"
+              label={t(language, 'ruleSide')}
               value={rules.setbacksM.side.value}
               unit="m"
               clause={rules.setbacksM.side.clause}
             />
             <RuleRow
-              label="Rear setback"
+              label={t(language, 'ruleRear')}
               value={rules.setbacksM.rear.value}
               unit="m"
               clause={rules.setbacksM.rear.clause}
             />
             <RuleRow
-              label="Min plot width"
+              label={t(language, 'ruleWidth')}
               value={rules.minPlotWidthM.value}
               unit="m"
               clause={rules.minPlotWidthM.clause}

@@ -13,6 +13,7 @@ import type { DesignId, FeasibilityInput } from './engine/types'
 import { useFeasibility } from './hooks/useFeasibility'
 import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
+import { t, type Language } from './i18n'
 import './App.css'
 
 function App() {
@@ -26,6 +27,7 @@ function App() {
   const [frontEdgeIndex, setFrontEdgeIndex] = useState<number | null>(null)
   const [roadWidthM, setRoadWidthM] = useState(12)
   const [designId, setDesignId] = useState<DesignId>('slab')
+  const [language, setLanguage] = useState<Language>('en')
   const [contextStatus, setContextStatus] = useState<ContextStatus>('idle')
   const clearDrawRef = useRef<(() => void) | null>(null)
 
@@ -95,18 +97,35 @@ function App() {
     <div className="app-shell">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Bangkok plot feasibility · P6 release candidate</p>
+          <div className="header-row">
+            <p className="eyebrow">Bangkok plot feasibility · {t(language, 'releaseCandidate')}</p>
+            <div className="language-toggle" aria-label="Language">
+              <button
+                type="button"
+                className={language === 'en' ? 'active' : undefined}
+                onClick={() => setLanguage('en')}
+                aria-pressed={language === 'en'}
+              >
+                {t(language, 'english')}
+              </button>
+              <button
+                type="button"
+                className={language === 'th' ? 'active' : undefined}
+                onClick={() => setLanguage('th')}
+                aria-pressed={language === 'th'}
+              >
+                {t(language, 'thai')}
+              </button>
+            </div>
+          </div>
           <h1>Phra Khanong · ย.5 (Y5)</h1>
-          <p className="subtitle">
-            The amber shell is the setback envelope. Slab fills that plate; tower uses
-            about 60% of it and adds floors for the same floor area. Illustrative only —
-            not a permit and not legal advice.
-          </p>
+          <p className="subtitle">{t(language, 'subtitle')} {t(language, 'illustrative')}</p>
         </div>
       </header>
 
       <DrawToolbar
         mode={toolMode}
+        language={language}
         onModeChange={setToolMode}
         onClear={onClear}
         hasPlot={plot != null}
@@ -142,23 +161,22 @@ function App() {
             </div>
           )}
           {toolMode === 'front-edge' && plot ? (
-            <p className="map-hint">Click the edge that faces the road.</p>
+            <p className="map-hint">{t(language, 'edgeHint')}</p>
           ) : null}
           {lookup.status === 'outside' ? (
-            <p className="map-hint warn">Outside study area — redraw inside the green zone.</p>
+            <p className="map-hint warn">{t(language, 'outsideHint')}</p>
           ) : null}
           {contextStatus === 'loading' ? (
-            <p className="map-hint context">Loading site context…</p>
+            <p className="map-hint context">{t(language, 'loadingContext')}</p>
           ) : null}
           {contextStatus === 'error' ? (
-            <p className="map-hint warn">Site context failed to load. The map still works without neighbour buildings.</p>
+            <p className="map-hint warn">{t(language, 'contextError')}</p>
           ) : null}
           {contextStatus === 'ready' ? (
-            <p className="map-hint context">Context buildings © OpenStreetMap contributors</p>
+            <p className="map-hint context">{t(language, 'contextReady')}</p>
           ) : null}
           <p className="map-disclaimer">
-            Illustrative feasibility only. Rules and the zoning polygon are provisional
-            until replaced with the cited Bangkok planning data.
+            {t(language, 'disclaimer')}
           </p>
         </div>
         <div className="side-stack">
@@ -166,18 +184,20 @@ function App() {
             rules={activeRules}
             lookup={lookup}
             loadError={loadError}
+            language={language}
           />
-          <EnvelopePanel result={result} pending={lookup.status !== 'outside'} />
+          <EnvelopePanel result={result} pending={lookup.status !== 'outside'} language={language} />
           <DesignCards
             designs={result?.designs ?? null}
             selectedId={designId}
             onSelect={setDesignId}
+            language={language}
           />
         </div>
       </div>
       <footer className="app-footer">
-        <span>Data: OpenFreeMap, OpenStreetMap, provisional LUP, provisional Y5 rules.</span>
-        <span>Not legal advice · Verify with the current MR 2556 schedule.</span>
+        <span>{t(language, 'dataFooter')}</span>
+        <span>{t(language, 'legalFooter')}</span>
       </footer>
     </div>
   )

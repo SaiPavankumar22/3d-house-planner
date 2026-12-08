@@ -1,4 +1,5 @@
 import type { DrawToolMode } from './MapView'
+import { t, type Language } from '../i18n'
 
 type DrawToolbarProps = {
   mode: DrawToolMode
@@ -9,6 +10,7 @@ type DrawToolbarProps = {
   frontEdgeIndex: number | null
   roadWidthM: number
   onRoadWidthChange: (widthM: number) => void
+  language: Language
 }
 
 export function DrawToolbar({
@@ -20,9 +22,10 @@ export function DrawToolbar({
   frontEdgeIndex,
   roadWidthM,
   onRoadWidthChange,
+  language,
 }: DrawToolbarProps) {
   return (
-    <div className="toolbar" aria-label="Plot controls">
+    <div className="toolbar" aria-label={t(language, 'plotControls')}>
       <div className="toolbar-group">
         <button
           type="button"
@@ -30,7 +33,7 @@ export function DrawToolbar({
           onClick={() => onModeChange('polygon')}
           aria-pressed={mode === 'polygon'}
         >
-          Draw plot
+          {t(language, 'drawPlot')}
         </button>
         <button
           type="button"
@@ -39,24 +42,24 @@ export function DrawToolbar({
           disabled={!hasPlot}
           aria-pressed={mode === 'select'}
         >
-          Edit plot
+          {t(language, 'editPlot')}
         </button>
         <button
           type="button"
           className={mode === 'front-edge' ? 'active' : undefined}
           onClick={() => onModeChange('front-edge')}
           disabled={!hasPlot}
-          title="Click the edge that faces the road"
+          title={t(language, 'edgeHint')}
           aria-pressed={mode === 'front-edge'}
         >
-          Pick front edge
+          {t(language, 'pickFrontEdge')}
         </button>
         <button type="button" onClick={onClear} disabled={!hasPlot}>
-          Clear
+          {t(language, 'clear')}
         </button>
       </div>
       <label className="road-width" htmlFor="road-width">
-        Road width
+        {t(language, 'roadWidth')}
         <input
           id="road-width"
           type="range"
@@ -71,13 +74,13 @@ export function DrawToolbar({
       </label>
       <div className="toolbar-stats" aria-live="polite">
         <span>
-          Area:{' '}
+          {t(language, 'area')}:{' '}
           <strong>
             {areaM2 == null ? '—' : `${Math.round(areaM2).toLocaleString()} m²`}
           </strong>
         </span>
         <span>
-          Front edge:{' '}
+          {t(language, 'frontEdge')}:{' '}
           <strong>{frontEdgeIndex == null ? '—' : `#${frontEdgeIndex}`}</strong>
         </span>
       </div>

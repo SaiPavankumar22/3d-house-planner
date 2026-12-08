@@ -13,6 +13,38 @@
   background: #faf7f1;
 }
 
+.header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.language-toggle {
+  display: inline-flex;
+  gap: 0.15rem;
+  padding: 0.15rem;
+  border: 1px solid #b7c0ba;
+  border-radius: 999px;
+  background: #fff;
+}
+
+.language-toggle button {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.25rem 0.55rem;
+  background: transparent;
+  color: #3d4a44;
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.language-toggle button.active {
+  background: #1d6f5c;
+  color: #fff;
+}
+
 .eyebrow {
   margin: 0;
   font-size: 0.75rem;
@@ -434,6 +466,10 @@
 }
 
 @media (max-width: 840px) {
+  .header-row {
+    align-items: center;
+  }
+
   .workspace {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(360px, 55vh) auto;

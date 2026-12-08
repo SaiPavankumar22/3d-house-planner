@@ -1,23 +1,25 @@
 import type { FeasibilityResult } from '../engine/types'
+import { t, type Language } from '../i18n'
 
 type EnvelopePanelProps = {
   result: FeasibilityResult | null
   pending: boolean
+  language: Language
 }
 
 function meters(value: number): string {
   return `${Math.round(value).toLocaleString()} m²`
 }
 
-export function EnvelopePanel({ result, pending }: EnvelopePanelProps) {
+export function EnvelopePanel({ result, pending, language }: EnvelopePanelProps) {
   if (!result) {
     return (
       <section className="envelope">
-        <h2>Envelope</h2>
+        <h2>{t(language, 'envelope')}</h2>
         <p className="muted">
           {pending
-            ? 'Draw a plot inside ย.5 to compute setbacks, FAR, height, and open space.'
-            : 'Outside the study area — envelope is not computed.'}
+            ? t(language, 'drawToCompute')
+            : t(language, 'outsideNoEnvelope')}
         </p>
       </section>
     )
@@ -25,56 +27,56 @@ export function EnvelopePanel({ result, pending }: EnvelopePanelProps) {
 
   const bindingLabel =
     result.binding === 'far'
-      ? 'FAR limits floors'
+      ? t(language, 'farBinds')
       : result.binding === 'height'
-        ? 'Height limit binds before FAR'
+        ? t(language, 'heightBinds')
         : result.binding === 'both'
-          ? 'FAR and height allow the same floor count'
+          ? t(language, 'bothBind')
           : result.binding === 'setbacks'
-            ? 'Setbacks consume the buildable area'
-            : 'No binding'
+            ? t(language, 'setbacksBind')
+            : t(language, 'noBinding')
 
   return (
     <section className="envelope">
-      <h2>Envelope</h2>
+      <h2>{t(language, 'envelope')}</h2>
       <p className="formula">
-        Front inset = zone front setback + half the road reserve (
+        {t(language, 'frontInset')} (
         {result.appliedFrontSetbackM.toFixed(1)} m). Side {result.appliedSideSetbackM} m, rear{' '}
         {result.appliedRearSetbackM} m.
       </p>
       {!result.usePermitted ? (
-        <p className="error">This building type is not listed for the zone.</p>
+        <p className="error">{t(language, 'buildingNotListed')}</p>
       ) : null}
       {result.footprint2d == null ? (
-        <p className="error">Setbacks leave no buildable footprint. Widen the plot or reduce road width.</p>
+        <p className="error">{t(language, 'noFootprint')}</p>
       ) : null}
       <dl className="stats">
         <div>
-          <dt>Footprint</dt>
+          <dt>{t(language, 'footprint')}</dt>
           <dd>{meters(result.footprintAreaM2)}</dd>
         </div>
         <div>
-          <dt>Height cap</dt>
+          <dt>{t(language, 'heightCap')}</dt>
           <dd>{result.heightLimitM} m</dd>
         </div>
         <div>
-          <dt>Floors</dt>
+          <dt>{t(language, 'floors')}</dt>
           <dd>
             {result.floorCount} × {result.floorHeightM} m
           </dd>
         </div>
         <div>
-          <dt>GFA</dt>
+          <dt>{t(language, 'gfa')}</dt>
           <dd>
             {meters(result.totalFloorAreaM2)}
-            <span className="stat-note"> / {meters(result.gfaMaxM2)} max</span>
+            <span className="stat-note"> / {meters(result.gfaMaxM2)} {t(language, 'max')}</span>
           </dd>
         </div>
         <div>
-          <dt>Open space</dt>
+          <dt>{t(language, 'openSpace')}</dt>
           <dd>
             <span className={result.openSpace.pass ? 'pass' : 'fail'}>
-              {result.openSpace.pass ? 'Pass' : 'Fail'}
+              {result.openSpace.pass ? t(language, 'pass') : t(language, 'fail')}
             </span>
             <span className="stat-note">
               {' '}
@@ -83,10 +85,10 @@ export function EnvelopePanel({ result, pending }: EnvelopePanelProps) {
           </dd>
         </div>
         <div>
-          <dt>Plot width</dt>
+          <dt>{t(language, 'plotWidth')}</dt>
           <dd>
             <span className={result.minPlotWidthPass ? 'pass' : 'fail'}>
-              {result.minPlotWidthPass ? 'Pass' : 'Fail'}
+              {result.minPlotWidthPass ? t(language, 'pass') : t(language, 'fail')}
             </span>
             <span className="stat-note">
               {' '}
