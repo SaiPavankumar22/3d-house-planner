@@ -12,11 +12,11 @@ export function useFeasibility(
   const [result, setResult] = useState<FeasibilityResult | null>(null)
 
   useEffect(() => {
-    if (!input || !rules || input.zoneCode !== rules.zoneCode) {
-      setResult(null)
-      return
-    }
     const timer = window.setTimeout(() => {
+      if (!input || !rules || input.zoneCode !== rules.zoneCode) {
+        setResult(null)
+        return
+      }
       setResult(runFeasibility(input, rules))
     }, DEBOUNCE_MS)
     return () => window.clearTimeout(timer)

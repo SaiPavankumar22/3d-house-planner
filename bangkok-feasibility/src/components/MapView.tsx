@@ -80,11 +80,13 @@ export function MapView({
   const envelopeRef = useRef<EnvelopeLayerHandle | null>(null)
   const onContextStatusRef = useRef(onContextStatus)
 
-  toolModeRef.current = toolMode
-  onPlotChangeRef.current = onPlotChange
-  onFrontEdgeChangeRef.current = onFrontEdgeChange
-  lupRef.current = lup
-  onContextStatusRef.current = onContextStatus
+  useEffect(() => {
+    toolModeRef.current = toolMode
+    onPlotChangeRef.current = onPlotChange
+    onFrontEdgeChangeRef.current = onFrontEdgeChange
+    lupRef.current = lup
+    onContextStatusRef.current = onContextStatus
+  }, [toolMode, onPlotChange, onFrontEdgeChange, lup, onContextStatus])
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
