@@ -527,6 +527,7 @@ Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** r
 | **6** | **P4:** Three.js envelope extrusion; OSM buildings via Overpass, cached per view; map pitch 55° | Done |
 | **7** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
 | **8** | MCP **`time_left`** after each phase | You |
-| **9** | Continue **§9** **P5→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
+| **9** | **P5 (done):** slab fills the setback plate; tower is ~60% of that plate with extra floors for the same GFA; both checklists use the same result | Done |
+| **10** | Continue **§9** **P6→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
 
 No re-architecture needed; mock rules unblock engine and UI while LUP and transcription catch up.

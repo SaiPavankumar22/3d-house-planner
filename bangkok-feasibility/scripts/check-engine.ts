@@ -60,6 +60,24 @@ assert(b.footprintAreaM2 < a.footprintAreaM2, 'road width 20 should shrink envel
 assert(b.appliedFrontSetbackM > a.appliedFrontSetbackM, 'front setback should increase with road width')
 assert(a.floorCount > 0, 'expected at least one floor')
 assert(a.totalFloorAreaM2 <= a.gfaMaxM2 + 1e-6, 'GFA stays within FAR')
+
+const [slab, tower] = a.designs
+assert(slab.id === 'slab' && tower.id === 'tower', 'design order is slab then tower')
+assert(tower.footprintAreaM2 < slab.footprintAreaM2 * 0.75, 'tower plate is about 60% of the slab')
+assert(tower.footprintAreaM2 > slab.footprintAreaM2 * 0.45, 'tower plate did not collapse')
+assert(tower.floorCount >= slab.floorCount, 'tower uses at least as many floors as the slab')
+assert(tower.heightM <= a.heightLimitM + 1e-6, 'tower stays under the height cap')
+assert(slab.gfaM2 <= a.gfaMaxM2 + 1e-6 && tower.gfaM2 <= a.gfaMaxM2 + 1e-6, 'both designs stay inside FAR')
+assert(slab.checklist.length === tower.checklist.length && slab.checklist.length >= 8, 'both checklists share the same rows')
+assert(slab.checklist.every((row, i) => row.id === tower.checklist[i].id), 'checklist ids match')
+const slabFar = slab.checklist.find((row) => row.id === 'far')
+const slabOpen = slab.checklist.find((row) => row.id === 'open-space')
+assert(slabFar?.pass === true, 'slab FAR row should pass')
+assert(slabOpen?.pass === a.openSpace.pass, 'slab open-space row matches the envelope')
+const road8 = slab.checklist.find((row) => row.id === 'road')
+const road20 = b.designs[0].checklist.find((row) => row.id === 'road')
+assert(road8?.pass === false, '8 m road fails the illustrative condo gate')
+assert(road20?.pass === true, '20 m road passes the illustrative condo gate')
 console.log(
   JSON.stringify(
     {

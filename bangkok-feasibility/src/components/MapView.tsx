@@ -29,6 +29,9 @@ type MapViewProps = {
   lup: LupFeatureCollection | null
   footprint: Polygon | null
   envelopeHeightM: number
+  designFootprint: Polygon | null
+  designHeightM: number
+  designColor: string
   onContextStatus?: (status: ContextStatus) => void
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
@@ -56,6 +59,9 @@ export function MapView({
   lup,
   footprint,
   envelopeHeightM,
+  designFootprint,
+  designHeightM,
+  designColor,
   onContextStatus,
   toolMode,
   frontEdgeIndex,
@@ -369,6 +375,10 @@ export function MapView({
   useEffect(() => {
     envelopeRef.current?.setEnvelope(footprint, envelopeHeightM)
   }, [footprint, envelopeHeightM])
+
+  useEffect(() => {
+    envelopeRef.current?.setDesign(designFootprint, designHeightM, designColor)
+  }, [designFootprint, designHeightM, designColor])
 
   useEffect(() => {
     const map = mapRef.current

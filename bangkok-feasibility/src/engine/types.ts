@@ -20,6 +20,29 @@ export type OpenSpaceCheck = {
   basis: 'open-ground-over-gfa'
 }
 
+export type DesignId = 'slab' | 'tower'
+
+export type CheckRow = {
+  id: string
+  label: string
+  pass: boolean
+  detail: string
+  clause: string
+}
+
+export type DesignOption = {
+  id: DesignId
+  name: string
+  summary: string
+  footprint2d: Polygon | null
+  footprintAreaM2: number
+  floorCount: number
+  heightM: number
+  gfaM2: number
+  color: string
+  checklist: CheckRow[]
+}
+
 export type FeasibilityResult = {
   zoneCode: string
   buildingType: BuildingType
@@ -42,4 +65,5 @@ export type FeasibilityResult = {
   minPlotWidthRequiredM: number
   minPlotWidthPass: boolean
   envelope3d: { floorHeightM: number; maxHeightM: number }
+  designs: [DesignOption, DesignOption]
 }

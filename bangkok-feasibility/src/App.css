@@ -91,7 +91,7 @@
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 380px);
   min-height: 0;
 }
 
@@ -218,6 +218,82 @@
   margin: 0.75rem 0 0;
   font-size: 0.8rem;
   color: #3d4a44;
+}
+
+.designs {
+  padding: 0.25rem 1rem 1.5rem;
+}
+
+.designs h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.design-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-bottom: 0.75rem;
+}
+
+.design-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  border: 1px solid #d8d2c6;
+  background: #fff;
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  text-align: left;
+}
+
+.design-tab.active {
+  border-color: #1d6f5c;
+  box-shadow: inset 0 0 0 1px #1d6f5c;
+}
+
+.swatch {
+  width: 0.85rem;
+  height: 0.85rem;
+  border-radius: 2px;
+}
+
+.checklist {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 2.6rem 1fr;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.check-mark {
+  font-weight: 700;
+  font-size: 0.72rem;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.check-detail,
+.rule-clause {
+  display: block;
+}
+
+.check-detail {
+  color: #3d4a44;
+  font-weight: 450;
 }
 
 .panel h2 {

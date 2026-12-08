@@ -22,6 +22,7 @@ import {
 
 export type EnvelopeLayerHandle = CustomLayerInterface & {
   setEnvelope: (footprint: Polygon | null, heightM: number) => void
+  setDesign: (footprint: Polygon | null, heightM: number, color: string) => void
 }
 
 const M_PER_DEG_LAT = 110540
@@ -37,10 +38,14 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
 
   let renderer: WebGLRenderer | null = null
   let mesh: Mesh | null = null
+  let designMesh: Mesh | null = null
   let originLng = map.getCenter().lng
   let originLat = map.getCenter().lat
   let pendingFootprint: Polygon | null = null
   let pendingHeight = 0
+  let pendingDesign: Polygon | null = null
+  let pendingDesignHeight = 0
+  let pendingDesignColor = '#1d6f5c'
   let added = false
 
   scene.add(new AmbientLight(0xffffff, 0.65))
@@ -63,7 +68,7 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       return
     }
 
-    const built = buildExtrusion(pendingFootprint, pendingHeight)
+    const built = buildExtrusion(pendingFootprint, pendingHeight, '#c45c26', 0.38)
     if (!built) {
       map.triggerRepaint()
       return
@@ -72,6 +77,35 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
     originLat = built.originLat
     mesh = built.mesh
     scene.add(mesh)
+    map.triggerRepaint()
+  }
+
+  const applyDesign = () => {
+    if (!added) return
+    if (designMesh) {
+      scene.remove(designMesh)
+      designMesh.geometry.dispose()
+      const material = designMesh.material
+      if (!Array.isArray(material)) material.dispose()
+      designMesh = null
+    }
+    if (!pendingDesign || pendingDesignHeight <= 0) {
+      map.triggerRepaint()
+      return
+    }
+    const built = buildExtrusion(
+      pendingDesign,
+      pendingDesignHeight,
+      pendingDesignColor,
+      0.94,
+      0.985,
+    )
+    if (!built) {
+      map.triggerRepaint()
+      return
+    }
+    designMesh = built.mesh
+    scene.add(designMesh)
     map.triggerRepaint()
   }
 
@@ -88,6 +122,7 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       renderer.autoClear = false
       added = true
       apply()
+      applyDesign()
     },
     onRemove() {
       if (mesh) {
@@ -95,6 +130,12 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
         const material = mesh.material
         if (!Array.isArray(material)) material.dispose()
         mesh = null
+      }
+      if (designMesh) {
+        designMesh.geometry.dispose()
+        const material = designMesh.material
+        if (!Array.isArray(material)) material.dispose()
+        designMesh = null
       }
       renderer?.dispose()
       renderer = null
@@ -104,6 +145,12 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       pendingFootprint = footprint
       pendingHeight = heightM
       apply()
+    },
+    setDesign(footprint, heightM, color) {
+      pendingDesign = footprint
+      pendingDesignHeight = heightM
+      pendingDesignColor = color
+      applyDesign()
     },
     render(_gl, options: CustomRenderMethodInput) {
       if (!renderer) return
@@ -128,6 +175,9 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
 function buildExtrusion(
   polygon: Polygon,
   heightM: number,
+  color: string,
+  opacity: number,
+  lateralScale = 1,
 ): { mesh: Mesh; originLng: number; originLat: number } | null {
   const ring = openRing(polygon.coordinates[0] ?? [])
   if (ring.length < 3) return null
@@ -144,19 +194,19 @@ function buildExtrusion(
   const metersPerDegLng = 111320 * Math.cos((originLat * Math.PI) / 180)
   const shape = new Shape()
   ring.forEach((point, index) => {
-    const east = (point[0] - originLng) * metersPerDegLng
-    const north = (point[1] - originLat) * M_PER_DEG_LAT
+    const east = (point[0] - originLng) * metersPerDegLng * lateralScale
+    const north = (point[1] - originLat) * M_PER_DEG_LAT * lateralScale
     if (index === 0) shape.moveTo(east, north)
     else shape.lineTo(east, north)
   })
 
   const geometry = new ExtrudeGeometry(shape, { depth: heightM, bevelEnabled: false })
   const material = new MeshStandardMaterial({
-    color: new Color('#c45c26'),
+    color: new Color(color),
     roughness: 0.55,
     metalness: 0.04,
     transparent: true,
-    opacity: 0.88,
+    opacity,
   })
   return { mesh: new Mesh(geometry, material), originLng, originLat }
 }

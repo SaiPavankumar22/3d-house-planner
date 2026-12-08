@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Polygon } from 'geojson'
+import { DesignCards } from './components/DesignCards'
 import { DrawToolbar } from './components/DrawToolbar'
 import { EnvelopePanel } from './components/EnvelopePanel'
 import { MapView, type ContextStatus, type DrawToolMode } from './components/MapView'
@@ -8,7 +9,7 @@ import { loadLupZone } from './data/loadLupZone'
 import { loadStudyArea } from './data/loadStudyArea'
 import { loadZoneRules } from './data/loadZoneRules'
 import { lookupZoneFromPlot } from './engine/zoneLookup'
-import type { FeasibilityInput } from './engine/types'
+import type { DesignId, FeasibilityInput } from './engine/types'
 import { useFeasibility } from './hooks/useFeasibility'
 import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
@@ -24,6 +25,7 @@ function App() {
   const [areaM2, setAreaM2] = useState<number | null>(null)
   const [frontEdgeIndex, setFrontEdgeIndex] = useState<number | null>(null)
   const [roadWidthM, setRoadWidthM] = useState(12)
+  const [designId, setDesignId] = useState<DesignId>('slab')
   const [contextStatus, setContextStatus] = useState<ContextStatus>('idle')
   const clearDrawRef = useRef<(() => void) | null>(null)
 
@@ -75,6 +77,8 @@ function App() {
   }, [plot, lookup, frontEdgeIndex, roadWidthM])
 
   const result = useFeasibility(feasibilityInput, activeRules)
+  const selectedDesign =
+    result?.designs.find((design) => design.id === designId) ?? result?.designs[0] ?? null
 
   const onPlotChange = useCallback((next: Polygon | null, nextArea: number | null) => {
     setPlot(next)
@@ -91,11 +95,12 @@ function App() {
     <div className="app-shell">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Bangkok plot feasibility · P4 site context</p>
+          <p className="eyebrow">Bangkok plot feasibility · P5 designs</p>
           <h1>Phra Khanong · ย.2 (Y2)</h1>
           <p className="subtitle">
-            Neighbouring buildings come from OpenStreetMap. The amber volume is
-            the setback envelope. Drag to orbit; road width still changes the massing.
+            The amber shell is the setback envelope. Slab fills that plate; tower uses
+            about 60% of it and adds floors for the same floor area. Illustrative only —
+            not a permit and not legal advice.
           </p>
         </div>
       </header>
@@ -119,6 +124,9 @@ function App() {
               lup={lup}
               footprint={result?.footprint2d ?? null}
               envelopeHeightM={result?.achievableHeightM ?? 0}
+              designFootprint={selectedDesign?.footprint2d ?? null}
+              designHeightM={selectedDesign?.heightM ?? 0}
+              designColor={selectedDesign?.color ?? '#1d6f5c'}
               onContextStatus={setContextStatus}
               toolMode={toolMode}
               frontEdgeIndex={frontEdgeIndex}
@@ -156,6 +164,11 @@ function App() {
             loadError={loadError}
           />
           <EnvelopePanel result={result} pending={lookup.status !== 'outside'} />
+          <DesignCards
+            designs={result?.designs ?? null}
+            selectedId={designId}
+            onSelect={setDesignId}
+          />
         </div>
       </div>
     </div>

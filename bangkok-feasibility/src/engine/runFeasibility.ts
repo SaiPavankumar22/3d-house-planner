@@ -1,5 +1,6 @@
 import { area } from '@turf/turf'
 import type { ZoneRules } from '../types/rules'
+import { buildDesigns } from './designs'
 import { footprintAfterSetbacks, minAxisWidthM } from './setbacks'
 import type { FeasibilityInput, FeasibilityResult, OpenSpaceCheck } from './types'
 
@@ -43,7 +44,7 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
   const minPlotWidthM = minAxisWidthM(input.plot)
   const usePermitted = rules.allowedUses.some((use) => use.use === input.buildingType)
 
-  return {
+  const envelope = {
     zoneCode: input.zoneCode,
     buildingType: input.buildingType,
     usePermitted,
@@ -66,6 +67,8 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
     minPlotWidthPass: minPlotWidthM + 1e-6 >= rules.minPlotWidthM.value,
     envelope3d: { floorHeightM, maxHeightM: achievableHeightM },
   }
+
+  return { ...envelope, designs: buildDesigns(input, rules, envelope) }
 }
 
 function openSpaceCheck(actualM2: number, gfaM2: number, minRatio: number): OpenSpaceCheck {
