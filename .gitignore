@@ -1,0 +1,18 @@
+# Cursor / editor
+.cursor/
+
+# Dependencies & build (app)
+bangkok-feasibility/node_modules/
+bangkok-feasibility/dist/
+bangkok-feasibility/dist-ssr/
+*.local
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# OS / IDE
+.DS_Store
+.idea/
+*.sw?
