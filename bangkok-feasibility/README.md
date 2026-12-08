@@ -1,6 +1,11 @@
-# Bangkok plot feasibility
+# Bangkok Plot Feasibility
 
-Vite + React + TypeScript app for the General Machines / Silicon Bricks assignment.
+An interactive, browser-only feasibility study for a user-drawn plot in Bangkok's
+Phra Khanong / BTS On Nut corridor. Draw a site, identify its provisional Y5 land-use
+zone, choose the road frontage, and compare two simple massing options.
+
+This is an illustrative planning tool for the General Machines / Silicon Bricks
+assignment. It is not legal advice, a survey, or a building permit.
 
 ## Scope (locked)
 
@@ -10,6 +15,30 @@ Vite + React + TypeScript app for the General Machines / Silicon Bricks assignme
 - **Draw:** terra-draw polygon + front-edge pick
 - **3D:** Three.js envelope and slab/tower massing on a MapLibre custom layer
 - **Context:** cached Overpass building footprints, with OpenStreetMap attribution
+
+## What it does
+
+- Draws and edits a plot polygon and reports geodesic area in m².
+- Looks up the plot centroid against the bundled land-use polygon.
+- Applies deterministic per-edge setbacks, road reserve, FAR, height, open-space,
+  and minimum-width checks.
+- Renders the setback envelope plus slab and tower massing in 3D.
+- Loads nearby building context from Overpass with an in-memory view cache.
+- Shows the source clause or an explicit `MOCK` marker beside each rule value.
+
+## Project layout
+
+```text
+src/
+  components/   map, drawing toolbar, rules, envelope, design cards
+  data/         bundled data loaders and cached Overpass client
+  engine/       zone lookup, setbacks, feasibility, designs, checklists
+  layers/       MapLibre custom layer backed by Three.js
+public/data/
+  study-area-bounds.json
+  lup-zone.geojson
+  rules/y5.json
+```
 
 ## Run
 
@@ -55,6 +84,18 @@ still needs network access to OpenFreeMap and the selected Overpass endpoint.
 
 Before sharing a URL, test it in a private/incognito window and confirm that the
 OpenStreetMap/tiles attribution is visible.
+
+### Render Static Site
+
+The app is deployed from the repository root while the Vite project lives in
+`bangkok-feasibility/`. Use:
+
+- **Build command:** `cd bangkok-feasibility && npm ci && npm run build`
+- **Publish directory:** `bangkok-feasibility/dist`
+- **Branch:** `main`
+
+No environment variables or API keys are required. The deployed browser still needs
+network access to OpenFreeMap and the selected Overpass endpoint.
 
 ## Important limitations
 
