@@ -28,10 +28,16 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
   const floorsByHeight = Math.max(0, Math.floor(heightLimitM / floorHeightM))
   const floorsByFar =
     footprintAreaM2 > 0.5 ? Math.floor(gfaMaxM2 / footprintAreaM2) : 0
-  const floorCount =
+  const maxFloorCount =
     footprint2d == null ? 0 : Math.max(0, Math.min(floorsByHeight, floorsByFar))
-  const totalFloorAreaM2 = Math.min(gfaMaxM2, floorCount * footprintAreaM2)
-  const achievableHeightM = floorCount * floorHeightM
+  const achievableHeightM = maxFloorCount * floorHeightM
+  const requestedHeightM = input.buildingHeightM ?? achievableHeightM
+  const floorCount =
+    footprint2d == null
+      ? 0
+      : Math.max(1, Math.round(Math.max(floorHeightM, requestedHeightM) / floorHeightM))
+  const selectedHeightM = floorCount * floorHeightM
+  const totalFloorAreaM2 = footprint2d ? floorCount * footprintAreaM2 : 0
 
   let binding: FeasibilityResult['binding'] = 'none'
   if (!footprint2d || footprintAreaM2 < 0.5) binding = 'setbacks'
@@ -55,6 +61,7 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
     appliedSideSetbackM: sideM,
     appliedRearSetbackM: rearM,
     heightLimitM,
+    selectedHeightM,
     achievableHeightM,
     floorHeightM,
     floorCount,

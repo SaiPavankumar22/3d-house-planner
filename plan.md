@@ -33,7 +33,7 @@ This document is the **architecture and execution plan** to research, decide, bu
 | Map | **MapLibre GL JS** + **free raster/vector tiles** (no API token) |
 | Drawing | **terra-draw** (plot polygon + front-edge selection) |
 | Geometry | **@turf/turf** |
-| 3D | **Three.js** as a **MapLibre custom layer** (envelope + two designs) |
+| 3D | **Three.js** as a **MapLibre custom layer** (solid OSM context + envelope + generated user massing) |
 
 ### Data
 
@@ -124,7 +124,7 @@ All UI reads the **same** result object so map, 3D, rules, and checklists stay i
 |----------|-------------------|
 | Area | **Phra Khanong (แขวงพระโขนง), Watthana** — BTS **On Nut** corridor |
 | Land-use code | **ย.5** (`Y5`) — medium-density residential (MR 2556 ข้อ 12 / บัญชีท้าย) |
-| Building types in UI | **Condo (อาคารชุด)** default (+ optional second type later) |
+| Building types in UI | **Condo (อาคารชุด)** default + one alternate scenario type; legal permission remains data-driven |
 | Max map bounds | ~**1 km²** bbox: 100.602–100.615° E, 13.702–13.714° N (WGS84) |
 
 **Rationale:** Written in [`docs/zone-scope.md`](docs/zone-scope.md) (study area + zone code). **§12** rows 1–2 match this table.
@@ -159,13 +159,22 @@ All UI reads the **same** result object so map, 3D, rules, and checklists stay i
 |--------|-----|-----|
 | Free tile style | Basemap roads + labels | MapLibre `style.json` or raster OSM |
 | **OSM** (Overpass) | Building footprints + `height` / `building:levels`; highways | **One fetch per map view bbox** (expand slightly past viewport); store in module-level cache |
-| MapLibre layers | Neighbor massing | GeoJSON source → `fill-extrusion` (estimate height: `levels * 3m` if missing) |
+| MapLibre layers | Neighbor massing | GeoJSON source → `fill-extrusion` (tagged height; otherwise `levels × 3m`; otherwise `10m`; mark estimates) |
 
 **Cache policy**
 
 - Key cache by rounded bbox (e.g. 4 decimal degrees) or tile grid.
 - On `moveend`, if new center still inside cached bbox → **reuse**; else fetch once and replace cache.
 - Show small “Loading site context…” only on cache miss.
+
+**Building-height fallback and rendering contract**
+
+- Parse `height` first, then `building:levels × 3m`, then `10m` when neither is
+  available.
+- Keep an `estimated` property on every fallback-height feature so the UI can
+  distinguish sourced heights from estimates without changing legal rules.
+- Every building returned for the active view must render as a solid extruded
+  shape; missing height tags must never cause a building to be dropped.
 
 **Do not** use paid CAD Atlas / Anyscape in the live app (license + static); OK for manual reference offline.
 
@@ -291,13 +300,47 @@ Render as simple **extruded meshes** (different colors). Checklist compares each
 2. **Draw plot** — polygon tool; show area.  
 3. **Zone** — auto label from LUP + rules summary card.  
 4. **Frontage** — select road edge + road width (slider/input).  
-5. **Building type** — condo default.  
-6. **Results** — split panel: rules | 3D | Design A/B tabs + checklists.  
-7. **Disclaimer** — illustrative feasibility, not legal advice.
+5. **Building type** — dropdown with condo plus one clearly labelled alternate
+   scenario type (house or shophouse). The type changes the use check and
+   road-width check through existing rule data; it does not create new legal
+   values.
+6. **Height** — user-building height slider starting at 3 m and synchronized
+   with floor count. The rule cap remains the source of truth: an over-cap
+   test value is allowed only to demonstrate a numeric FAIL and is labelled
+   as such.
+7. **Viewpoint** — buttons for Top, Street, Front, Side, and free orbit, with
+   smooth camera transitions between presets.
+8. **3D view mode** — opaque design-coloured Massing is the default;
+   Envelope is optional, with Massing and Both as the other choices.
+9. **Building looks** — selectable generated Three.js shapes (for example
+   apartment block with window rows, pitched-roof house, and shophouse).
+   Selecting a look places it on the plot at the chosen height.
+10. **Results** — split panel: rules | 3D | Design A/B tabs + checklists.
+11. **Disclaimer** — illustrative feasibility, not legal advice.
 
 **Live updates:** plot / front edge / road width / building type → **debounce 150 ms** → `runFeasibility` → set `FeasibilityResult` → map layers + Three.js + panels re-render. **No full page reload.**
 
-**Performance:** Web Worker for heavy Turf optional; OSM obeys view-cache (§4.2) and does not refetch on every debounced engine run.
+**Performance:** Web Worker for heavy Turf optional; OSM obeys view-cache (§4.2) and does not refetch on every debounced engine run. Camera presets
+should use MapLibre's animated camera methods rather than rebuilding the map.
+
+### 7.1 Requested implementation sequence and reporting
+
+Implement the following in order. These are product/UI steps, not new legal
+research; all legal numbers and clauses continue to come only from the loaded
+zone rules.
+
+| Step | Change | Exit check | Still open after the step |
+|------|--------|------------|----------------------------|
+| 1 | Fix OSM building fallback heights and render every loaded building as a solid extrusion; expose an estimated-height marker in feature properties or legend | A view containing buildings with and without height tags shows all buildings extruded; fallback source is inspectable | Validate fallback output against a representative OSM response |
+| 2 | Add user-building height control and floor-count synchronization | Height begins at 3 m; changing height updates floors; over-cap input produces a numeric FAIL without changing the rule cap | Decide the final over-cap test affordance and wording |
+| 3 | Add the condo + alternate building-type dropdown | Type changes use and road-width checks; no new zone/legal values appear | Confirm alternate type against the eventual cited Y5 schedule |
+| 4 | Add Top, Street, Front, Side, and free-orbit viewpoints with smooth transitions | Each preset reaches a stable camera; orbit remains user-controlled | Tune camera bearings/pitch for plot orientation |
+| 5 | Make opaque design-coloured Massing the default and retain Envelope/Massing/Both | Default is opaque massing; each toggle isolates or combines the intended layers | Visual QA for depth ordering when Envelope and Massing overlap |
+| 6 | Add generated Three.js building looks and place the selected look on the plot | Apartment, house, and shophouse prototypes render at the selected height | Replace prototypes or add details only if time permits; no BIM/legal claims |
+
+**After each step, report:** what changed, the validation performed, and what
+is still open. Do not mark an exit check complete when the only evidence is a
+mock legal value.
 
 ---
 
@@ -314,7 +357,8 @@ general-machines/
       rules/
         y5.json              # ย.5 rules; clause-linked values
   src/
-    components/              MapView, DrawToolbar, RulesPanel, DesignCards
+    components/              MapView, DrawToolbar, RulesPanel, DesignCards,
+                              ViewControls, BuildingLooks
     data/
       osmCache.ts            # bbox-keyed in-memory OSM context
       loadZoneRules.ts
@@ -328,7 +372,8 @@ general-machines/
       runFeasibility.ts      # orchestrator → FeasibilityResult
     layers/
       threeEnvelope.ts       # MapLibre custom layer + Three.js
-      osmContextLayers.ts    # fill-extrusion from cached OSM
+      buildingLooks.ts       # generated Three.js apartment/house/shophouse shapes
+      osmContextLayers.ts    # solid fill-extrusion from cached OSM + estimates
     hooks/
       useFeasibility.ts      # debounce 150ms, holds result state
   docs/
@@ -363,6 +408,22 @@ general-machines/
 | **P7 — Ship & doc** | Dec 10, 06:00 → 11:54 | Public `live_url` + `repo_url`; **you** write Google Doc (7 parts); MCP submit | Incognito OK; `time_left` &gt; 0 at submit |
 
 **Buffer:** If behind at P3, ship **ย.5 + simpler setbacks** (uniform buffer) rather than broken 3D.
+
+### Follow-up feature track
+
+These items extend the shipped P4–P6 work and must be completed in the
+sequence in §7.1. They are not permission to invent missing Y5 values:
+
+| Follow-up | Scope | Status / evidence |
+|-----------|-------|------------------|
+| Context heights | OSM fallback height + estimated marker + solid extrusion for every feature | **Implemented; lint/build pass.** Representative live OSM fixture validation remains open |
+| User height | Height input, floor synchronization, explicit over-cap numeric FAIL | **Implemented; lint/build pass.** Drawn-plot over-cap interaction remains open |
+| Building types | Condo + alternate scenario; use and road checks recompute | **Implemented; lint/build pass.** Validate House against the cited Y5 schedule |
+| Camera | Five presets + free orbit + smooth movement | **Implemented; local browser controls verified.** Tune bearings against a selected plot edge |
+| Massing looks | Generated Three.js apartment/house/shophouse prototypes | **Implemented; build pass.** Visual QA on a drawn plot remains open |
+
+After each follow-up, report the changed behavior, validation evidence, and
+remaining open work before starting the next one.
 
 **First command (P1 — do not wait for LUP):** scaffold Vite React TS, add `maplibre-gl`, `terra-draw`, `@turf/turf`, wire `public/data/rules/y5.json` provisional per **§5.2**.
 

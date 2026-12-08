@@ -118,9 +118,14 @@ function toFeatureCollection(json: OverpassResponse): FeatureCollection<Polygon>
     const last = ring[ring.length - 1]
     if (first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]])
     if (ring.length < 4) continue
+    const height = buildingHeightM(element.tags)
     features.push({
       type: 'Feature',
-      properties: { height: buildingHeightM(element.tags) },
+      properties: {
+        height: height.value,
+        estimated: height.estimated,
+        heightSource: height.source,
+      },
       geometry: { type: 'Polygon', coordinates: [ring] },
     })
     if (features.length >= MAX_FEATURES) break
@@ -128,12 +133,20 @@ function toFeatureCollection(json: OverpassResponse): FeatureCollection<Polygon>
   return { type: 'FeatureCollection', features }
 }
 
-function buildingHeightM(tags: Record<string, string> | undefined): number {
+function buildingHeightM(tags: Record<string, string> | undefined): {
+  value: number
+  estimated: boolean
+  source: 'height' | 'levels' | 'default'
+} {
   const rawHeight = Number.parseFloat(tags?.height ?? '')
-  if (Number.isFinite(rawHeight) && rawHeight > 0) return Math.min(rawHeight, 400)
+  if (Number.isFinite(rawHeight) && rawHeight > 0) {
+    return { value: Math.min(rawHeight, 400), estimated: false, source: 'height' }
+  }
   const levels = Number.parseFloat(tags?.['building:levels'] ?? '')
-  if (Number.isFinite(levels) && levels > 0) return Math.min(levels * 3, 400)
-  return 9
+  if (Number.isFinite(levels) && levels > 0) {
+    return { value: Math.min(levels * 3, 400), estimated: true, source: 'levels' }
+  }
+  return { value: 10, estimated: true, source: 'default' }
 }
 
 export function emptyBuildings(): FeatureCollection<Polygon> {

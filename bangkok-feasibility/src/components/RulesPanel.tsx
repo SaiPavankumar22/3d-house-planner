@@ -1,5 +1,6 @@
 import type { ZoneRules } from '../types/rules'
 import type { ZoneLookupResult } from '../types/zone'
+import type { BuildingType } from '../engine/types'
 import { t, type Language, zoneMessage } from '../i18n'
 
 type RulesPanelProps = {
@@ -7,6 +8,8 @@ type RulesPanelProps = {
   lookup: ZoneLookupResult
   loadError?: string | null
   language: Language
+  frontEdgeIndex: number | null
+  buildingType: BuildingType
 }
 
 function RuleRow({
@@ -34,7 +37,14 @@ function RuleRow({
   )
 }
 
-export function RulesPanel({ rules, lookup, loadError, language }: RulesPanelProps) {
+export function RulesPanel({
+  rules,
+  lookup,
+  loadError,
+  language,
+  frontEdgeIndex,
+  buildingType,
+}: RulesPanelProps) {
   if (loadError) {
     return (
       <aside className="panel">
@@ -58,6 +68,16 @@ export function RulesPanel({ rules, lookup, loadError, language }: RulesPanelPro
       >
         {zoneMessage(language, lookup.status, lookup.provisional)}
       </p>
+      <dl className="selection-summary">
+        <div>
+          <dt>{t(language, 'chosenEdge')}</dt>
+          <dd>{frontEdgeIndex == null ? '—' : `#${frontEdgeIndex}`}</dd>
+        </div>
+        <div>
+          <dt>{t(language, 'buildingType')}</dt>
+          <dd>{buildingType === 'condo' ? t(language, 'condo') : buildingType}</dd>
+        </div>
+      </dl>
 
       {lookup.status === 'outside' ? (
         <p className="error">

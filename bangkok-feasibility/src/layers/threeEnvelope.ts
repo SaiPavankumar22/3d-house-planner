@@ -11,6 +11,7 @@ import {
   Color,
   DirectionalLight,
   ExtrudeGeometry,
+  Group,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -19,11 +20,16 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
+import { createBuildingLook, type BuildingLook } from './buildingLooks'
 
 export type EnvelopeLayerHandle = CustomLayerInterface & {
   setEnvelope: (footprint: Polygon | null, heightM: number) => void
   setDesign: (footprint: Polygon | null, heightM: number, color: string) => void
+  setLook: (look: BuildingLook) => void
+  setViewMode: (mode: ViewMode) => void
 }
+
+export type ViewMode = 'envelope' | 'massing' | 'both'
 
 const M_PER_DEG_LAT = 110540
 
@@ -38,7 +44,7 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
 
   let renderer: WebGLRenderer | null = null
   let mesh: Mesh | null = null
-  let designMesh: Mesh | null = null
+  let designMesh: Group | null = null
   let originLng = map.getCenter().lng
   let originLat = map.getCenter().lat
   let pendingFootprint: Polygon | null = null
@@ -46,6 +52,8 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
   let pendingDesign: Polygon | null = null
   let pendingDesignHeight = 0
   let pendingDesignColor = '#1d6f5c'
+  let pendingLook: BuildingLook = 'apartment'
+  let pendingViewMode: ViewMode = 'massing'
   let added = false
 
   scene.add(new AmbientLight(0xffffff, 0.65))
@@ -76,6 +84,7 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
     originLng = built.originLng
     originLat = built.originLat
     mesh = built.mesh
+    mesh.visible = pendingViewMode !== 'massing'
     scene.add(mesh)
     map.triggerRepaint()
   }
@@ -84,27 +93,25 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
     if (!added) return
     if (designMesh) {
       scene.remove(designMesh)
-      designMesh.geometry.dispose()
-      const material = designMesh.material
-      if (!Array.isArray(material)) material.dispose()
+      disposeObject(designMesh)
       designMesh = null
     }
     if (!pendingDesign || pendingDesignHeight <= 0) {
       map.triggerRepaint()
       return
     }
-    const built = buildExtrusion(
+    const built = createBuildingLook(
       pendingDesign,
       pendingDesignHeight,
       pendingDesignColor,
-      0.94,
-      0.985,
+      pendingLook,
     )
     if (!built) {
       map.triggerRepaint()
       return
     }
-    designMesh = built.mesh
+    designMesh = built.group
+    designMesh.visible = pendingViewMode !== 'envelope'
     scene.add(designMesh)
     map.triggerRepaint()
   }
@@ -132,9 +139,7 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
         mesh = null
       }
       if (designMesh) {
-        designMesh.geometry.dispose()
-        const material = designMesh.material
-        if (!Array.isArray(material)) material.dispose()
+        disposeObject(designMesh)
         designMesh = null
       }
       renderer?.dispose()
@@ -151,6 +156,16 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       pendingDesignHeight = heightM
       pendingDesignColor = color
       applyDesign()
+    },
+    setLook(look) {
+      pendingLook = look
+      applyDesign()
+    },
+    setViewMode(mode) {
+      pendingViewMode = mode
+      if (mesh) mesh.visible = mode !== 'massing'
+      if (designMesh) designMesh.visible = mode !== 'envelope'
+      map.triggerRepaint()
     },
     render(_gl, options: CustomRenderMethodInput) {
       if (!renderer) return
@@ -205,10 +220,19 @@ function buildExtrusion(
     color: new Color(color),
     roughness: 0.55,
     metalness: 0.04,
-    transparent: true,
+    transparent: opacity < 1,
     opacity,
   })
   return { mesh: new Mesh(geometry, material), originLng, originLat }
+}
+
+function disposeObject(object: Group): void {
+  object.traverse((child) => {
+    if (!(child instanceof Mesh)) return
+    child.geometry.dispose()
+    const materials = Array.isArray(child.material) ? child.material : [child.material]
+    materials.forEach((material) => material.dispose())
+  })
 }
 
 function openRing(ring: Position[]): Position[] {

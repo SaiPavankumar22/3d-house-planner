@@ -3,17 +3,24 @@ import type { Polygon } from 'geojson'
 import { DesignCards } from './components/DesignCards'
 import { DrawToolbar } from './components/DrawToolbar'
 import { EnvelopePanel } from './components/EnvelopePanel'
-import { MapView, type ContextStatus, type DrawToolMode } from './components/MapView'
+import {
+  MapView,
+  type CameraPreset,
+  type ContextStatus,
+  type DrawToolMode,
+  type ViewMode,
+} from './components/MapView'
 import { RulesPanel } from './components/RulesPanel'
 import { loadLupZone } from './data/loadLupZone'
 import { loadStudyArea } from './data/loadStudyArea'
 import { loadZoneRules } from './data/loadZoneRules'
 import { lookupZoneFromPlot } from './engine/zoneLookup'
-import type { DesignId, FeasibilityInput } from './engine/types'
+import type { BuildingType, DesignId, FeasibilityInput } from './engine/types'
 import { useFeasibility } from './hooks/useFeasibility'
 import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
 import { t, type Language } from './i18n'
+import type { BuildingLook } from './layers/buildingLooks'
 import './App.css'
 
 function App() {
@@ -26,7 +33,12 @@ function App() {
   const [areaM2, setAreaM2] = useState<number | null>(null)
   const [frontEdgeIndex, setFrontEdgeIndex] = useState<number | null>(null)
   const [roadWidthM, setRoadWidthM] = useState(12)
+  const [buildingHeightM, setBuildingHeightM] = useState<number | null>(null)
+  const [buildingType, setBuildingType] = useState<BuildingType>('condo')
   const [designId, setDesignId] = useState<DesignId>('slab')
+  const [viewMode, setViewMode] = useState<ViewMode>('massing')
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('street')
+  const [buildingLook, setBuildingLook] = useState<BuildingLook>('apartment')
   const [language, setLanguage] = useState<Language>('en')
   const [contextStatus, setContextStatus] = useState<ContextStatus>('idle')
   const clearDrawRef = useRef<(() => void) | null>(null)
@@ -73,10 +85,11 @@ function App() {
       plot,
       frontEdgeIndex: frontEdgeIndex ?? 0,
       roadReserveWidthM: roadWidthM,
-      buildingType: 'condo',
+      buildingType,
+      ...(buildingHeightM == null ? {} : { buildingHeightM }),
       zoneCode: lookup.zoneCode,
     }
-  }, [plot, lookup, frontEdgeIndex, roadWidthM])
+  }, [plot, lookup, frontEdgeIndex, roadWidthM, buildingHeightM, buildingType])
 
   const result = useFeasibility(feasibilityInput, activeRules)
   const selectedDesign =
@@ -128,6 +141,18 @@ function App() {
         language={language}
         onModeChange={setToolMode}
         onClear={onClear}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        cameraPreset={cameraPreset}
+        onCameraPresetChange={setCameraPreset}
+        buildingLook={buildingLook}
+        onBuildingLookChange={setBuildingLook}
+        buildingHeightM={buildingHeightM ?? result?.selectedHeightM ?? 3}
+        heightCapM={activeRules?.heightMaxM.value ?? null}
+        floorHeightM={result?.floorHeightM ?? activeRules?.floorHeightM?.value ?? 3}
+        onBuildingHeightChange={setBuildingHeightM}
+        buildingType={buildingType}
+        onBuildingTypeChange={setBuildingType}
         hasPlot={plot != null}
         areaM2={areaM2}
         frontEdgeIndex={frontEdgeIndex}
@@ -146,6 +171,9 @@ function App() {
               designFootprint={selectedDesign?.footprint2d ?? null}
               designHeightM={selectedDesign?.heightM ?? 0}
               designColor={selectedDesign?.color ?? '#1d6f5c'}
+              viewMode={viewMode}
+              cameraPreset={cameraPreset}
+              buildingLook={buildingLook}
               onContextStatus={setContextStatus}
               toolMode={toolMode}
               frontEdgeIndex={frontEdgeIndex}
@@ -185,6 +213,8 @@ function App() {
             lookup={lookup}
             loadError={loadError}
             language={language}
+            frontEdgeIndex={frontEdgeIndex}
+            buildingType={buildingType}
           />
           <EnvelopePanel result={result} pending={lookup.status !== 'outside'} language={language} />
           <DesignCards

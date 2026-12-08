@@ -1,12 +1,13 @@
 import type { Polygon } from 'geojson'
 
-export type BuildingType = 'condo'
+export type BuildingType = 'condo' | 'house'
 
 export type FeasibilityInput = {
   plot: Polygon
   frontEdgeIndex: number
   roadReserveWidthM: number
   buildingType: BuildingType
+  buildingHeightM?: number
   zoneCode: string
 }
 
@@ -54,6 +55,7 @@ export type FeasibilityResult = {
   appliedSideSetbackM: number
   appliedRearSetbackM: number
   heightLimitM: number
+  selectedHeightM: number
   achievableHeightM: number
   floorHeightM: number
   floorCount: number

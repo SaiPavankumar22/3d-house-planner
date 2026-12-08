@@ -31,7 +31,7 @@ function buildSlab(
     footprint2d: envelope.footprint2d,
     footprintAreaM2: envelope.footprintAreaM2,
     floorCount: envelope.floorCount,
-    heightM: envelope.achievableHeightM,
+    heightM: envelope.selectedHeightM,
     gfaM2: envelope.totalFloorAreaM2,
   }
   return {
@@ -45,6 +45,7 @@ function buildSlab(
       envelope,
       rules,
       input.roadReserveWidthM,
+      input.buildingType,
       envelope.footprint2d != null && envelope.footprintAreaM2 >= 0.5,
     ),
   }
@@ -95,7 +96,14 @@ function buildTower(
     summary: 'About 60% of the setback plate, with extra floors aimed at the same floor area.',
     color: TOWER_COLOR,
     ...plate,
-    checklist: checklistForDesign(plate, envelope, rules, input.roadReserveWidthM, inside),
+    checklist: checklistForDesign(
+      plate,
+      envelope,
+      rules,
+      input.roadReserveWidthM,
+      input.buildingType,
+      inside,
+    ),
   }
 }
 

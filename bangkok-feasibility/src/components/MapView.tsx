@@ -19,10 +19,13 @@ import {
 } from '../geo/plotMetrics'
 import { centerInsideCache, emptyBuildings, loadOsmBuildings } from '../data/osmCache'
 import { createEnvelopeLayer, type EnvelopeLayerHandle } from '../layers/threeEnvelope'
+import type { BuildingLook } from '../layers/buildingLooks'
 
 export type ContextStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 export type DrawToolMode = 'polygon' | 'select' | 'front-edge'
+export type ViewMode = 'envelope' | 'massing' | 'both'
+export type CameraPreset = 'top' | 'street' | 'front' | 'side' | 'free'
 
 type MapViewProps = {
   studyArea: StudyAreaBounds
@@ -32,6 +35,9 @@ type MapViewProps = {
   designFootprint: Polygon | null
   designHeightM: number
   designColor: string
+  viewMode: ViewMode
+  cameraPreset: CameraPreset
+  buildingLook: BuildingLook
   onContextStatus?: (status: ContextStatus) => void
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
@@ -62,6 +68,9 @@ export function MapView({
   designFootprint,
   designHeightM,
   designColor,
+  viewMode,
+  cameraPreset,
+  buildingLook,
   onContextStatus,
   toolMode,
   frontEdgeIndex,
@@ -247,9 +256,9 @@ export function MapView({
         source: OSM_SOURCE,
         paint: {
           'fill-extrusion-color': '#d5d0c6',
-          'fill-extrusion-height': ['coalesce', ['get', 'height'], 9],
+          'fill-extrusion-height': ['coalesce', ['get', 'height'], 10],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 0.82,
+          'fill-extrusion-opacity': 1,
         },
       })
 
@@ -381,6 +390,30 @@ export function MapView({
   useEffect(() => {
     envelopeRef.current?.setDesign(designFootprint, designHeightM, designColor)
   }, [designFootprint, designHeightM, designColor])
+
+  useEffect(() => {
+    envelopeRef.current?.setLook(buildingLook)
+  }, [buildingLook])
+
+  useEffect(() => {
+    envelopeRef.current?.setViewMode(viewMode)
+  }, [viewMode])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || cameraPreset === 'free') return
+    const camera: Record<Exclude<CameraPreset, 'free'>, { pitch: number; bearing: number }> = {
+      top: { pitch: 0, bearing: 0 },
+      street: { pitch: 65, bearing: 0 },
+      front: { pitch: 45, bearing: 0 },
+      side: { pitch: 45, bearing: 90 },
+    }
+    map.easeTo({
+      ...camera[cameraPreset],
+      duration: 700,
+      easing: (value) => value * (2 - value),
+    })
+  }, [cameraPreset])
 
   useEffect(() => {
     const map = mapRef.current

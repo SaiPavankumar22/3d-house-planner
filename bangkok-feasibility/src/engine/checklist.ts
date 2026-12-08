@@ -1,5 +1,5 @@
 import type { ZoneRules } from '../types/rules'
-import type { CheckRow, DesignOption, FeasibilityResult } from './types'
+import type { BuildingType, CheckRow, DesignOption, FeasibilityResult } from './types'
 
 /** Illustrative condo frontage gate until MR 2556 is transcribed. */
 export const ILLUSTRATIVE_CONDO_ROAD_M = 10
@@ -18,6 +18,7 @@ export function checklistForDesign(
   envelope: Omit<FeasibilityResult, 'designs'>,
   rules: ZoneRules,
   roadReserveWidthM: number,
+  buildingType: BuildingType,
   insideSetbacks: boolean,
 ): CheckRow[] {
   const far = envelope.plotAreaM2 > 0 ? plate.gfaM2 / envelope.plotAreaM2 : 0
@@ -35,8 +36,8 @@ export function checklistForDesign(
     plate.footprint2d != null &&
     gfaGap <= Math.max(1, envelope.totalFloorAreaM2 * 0.01)
 
-  const useClause = rules.allowedUses.find((use) => use.use === 'condo')?.clause
-    ?? 'MOCK — verify from MR 2556 ข้อ 12 and บัญชีท้าย ย.5 (permitted uses)'
+  const useClause = rules.allowedUses.find((use) => use.use === buildingType)?.clause
+    ?? `MOCK — verify ${buildingType} from MR 2556 ข้อ 12 and บัญชีท้าย ย.5`
 
   return [
     {
@@ -44,8 +45,8 @@ export function checklistForDesign(
       label: 'Use',
       pass: envelope.usePermitted,
       detail: envelope.usePermitted
-        ? 'อาคารชุด is listed for ย.5'
-        : 'อาคารชุด is not listed for this zone',
+        ? `${buildingType} is listed for ย.5`
+        : `${buildingType} is not listed for this zone`,
       clause: useClause,
     },
     {
@@ -91,9 +92,18 @@ export function checklistForDesign(
     {
       id: 'road',
       label: 'Road reserve',
-      pass: roadReserveWidthM + 1e-6 >= ILLUSTRATIVE_CONDO_ROAD_M,
-      detail: `${roadReserveWidthM} m vs ${ILLUSTRATIVE_CONDO_ROAD_M} m illustrative minimum for อาคารชุด`,
-      clause: 'MOCK — illustrative road-width gate for condo; not transcribed from MR 2556',
+      pass:
+        buildingType === 'condo'
+          ? roadReserveWidthM + 1e-6 >= ILLUSTRATIVE_CONDO_ROAD_M
+          : true,
+      detail:
+        buildingType === 'condo'
+          ? `${roadReserveWidthM} m vs ${ILLUSTRATIVE_CONDO_ROAD_M} m illustrative minimum for อาคารชุด`
+          : `${roadReserveWidthM} m; no house road-width gate is configured`,
+      clause:
+        buildingType === 'condo'
+          ? 'MOCK — illustrative road-width gate for condo; not transcribed from MR 2556'
+          : 'MOCK — verify house road-width treatment from MR 2556',
     },
     {
       id: 'envelope-gfa',
