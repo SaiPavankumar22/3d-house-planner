@@ -520,11 +520,11 @@ Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** r
 | Step | Action | Owner |
 |------|--------|--------|
 | **1** | **P1 scaffold (done in `bangkok-feasibility/`):** Vite React TS; MapLibre + OpenFreeMap (no keys); terra-draw polygon + front-edge pick; Turf area; mock `y2.json`; map On Nut | Done |
-| **2** | Add **`public/data/rules/y2.json`** **mock** (schema **§5.2**) + `loadZoneRules.ts`; rules panel can show MOCK clauses | Agent |
-| **3** | Add **`public/data/study-area-bounds.json`** from `docs/zone-scope.md` bbox; optional `maxBounds` on map | Agent |
-| **4** | **P0 data:** download LUP → `public/data/lup-zone.geojson` (replace temp polygon when ready) | You (QGIS/filter) |
-| **5** | Transcribe **ย.2** from MR PDF into `y2.json` (replace mock numbers + clauses) | You |
-| **6** | MCP **`time_left`** — baseline after step 1 ships | You |
-| **7** | Continue **§9** P2→P7; **`time_left` after each phase**; **freeze features** at **2026-12-10 ~05:54 IST** | Both |
+| **2** | Add **`public/data/rules/y2.json`** **mock** (schema **§5.2**) + `loadZoneRules.ts`; rules panel can show MOCK clauses | Done |
+| **3** | Add **`public/data/study-area-bounds.json`** from `docs/zone-scope.md` bbox; optional `maxBounds` on map | Done |
+| **4** | **P2:** provisional `lup-zone.geojson` + point-in-polygon (`zoneLookup.ts`); outside → clear message | Done (replace GeoJSON with real LUP cut later) |
+| **5** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
+| **6** | MCP **`time_left`** after each phase | You |
+| **7** | Continue **§9** **P3→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
 
 No re-architecture needed; mock rules unblock engine and UI while LUP and transcription catch up.

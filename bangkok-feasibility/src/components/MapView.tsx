@@ -10,6 +10,7 @@ import {
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
 import type { Feature, Polygon } from 'geojson'
 import type { StudyAreaBounds } from '../types/rules'
+import type { LupFeatureCollection } from '../types/zone'
 import {
   frontEdgeFeature,
   nearestEdgeIndex,
@@ -21,6 +22,7 @@ export type DrawToolMode = 'polygon' | 'select' | 'front-edge'
 
 type MapViewProps = {
   studyArea: StudyAreaBounds
+  lup: LupFeatureCollection | null
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
   onPlotChange: (plot: Polygon | null, areaM2: number | null) => void
@@ -30,15 +32,16 @@ type MapViewProps = {
 
 const FRONT_SOURCE = 'front-edge-source'
 const FRONT_LAYER = 'front-edge-layer'
-const BOUNDS_SOURCE = 'study-bounds-source'
-const BOUNDS_FILL = 'study-bounds-fill'
-const BOUNDS_LINE = 'study-bounds-line'
+const LUP_SOURCE = 'lup-zone-source'
+const LUP_FILL = 'lup-zone-fill'
+const LUP_LINE = 'lup-zone-line'
 
 /** OpenFreeMap — free vector tiles, no API key. */
 const FREE_STYLE = 'https://tiles.openfreemap.org/styles/bright'
 
 export function MapView({
   studyArea,
+  lup,
   toolMode,
   frontEdgeIndex,
   onPlotChange,
@@ -52,10 +55,12 @@ export function MapView({
   const toolModeRef = useRef(toolMode)
   const onPlotChangeRef = useRef(onPlotChange)
   const onFrontEdgeChangeRef = useRef(onFrontEdgeChange)
+  const lupRef = useRef(lup)
 
   toolModeRef.current = toolMode
   onPlotChangeRef.current = onPlotChange
   onFrontEdgeChangeRef.current = onFrontEdgeChange
+  lupRef.current = lup
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
@@ -122,40 +127,25 @@ export function MapView({
     }
 
     map.on('load', () => {
-      map.addSource(BOUNDS_SOURCE, {
+      map.addSource(LUP_SOURCE, {
         type: 'geojson',
-        data: {
-          type: 'Feature',
-          properties: {},
-          geometry: {
-            type: 'Polygon',
-            coordinates: [
-              [
-                [west, south],
-                [east, south],
-                [east, north],
-                [west, north],
-                [west, south],
-              ],
-            ],
-          },
-        },
+        data: lupRef.current ?? { type: 'FeatureCollection', features: [] },
       })
 
       map.addLayer({
-        id: BOUNDS_FILL,
+        id: LUP_FILL,
         type: 'fill',
-        source: BOUNDS_SOURCE,
+        source: LUP_SOURCE,
         paint: {
           'fill-color': '#1d6f5c',
-          'fill-opacity': 0.08,
+          'fill-opacity': 0.14,
         },
       })
 
       map.addLayer({
-        id: BOUNDS_LINE,
+        id: LUP_LINE,
         type: 'line',
-        source: BOUNDS_SOURCE,
+        source: LUP_SOURCE,
         paint: {
           'line-color': '#1d6f5c',
           'line-width': 2,
@@ -257,6 +247,14 @@ export function MapView({
     }
     updateFrontEdgeLayer(map, frontEdgeFeature(plot, frontEdgeIndex))
   }, [frontEdgeIndex])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const source = map.getSource(LUP_SOURCE) as GeoJSONSource | undefined
+    if (!source) return
+    source.setData(lup ?? { type: 'FeatureCollection', features: [] })
+  }, [lup])
 
   return <div ref={containerRef} className="map-canvas" />
 }

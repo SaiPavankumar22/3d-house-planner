@@ -127,6 +127,12 @@
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
+.map-hint.warn {
+  border-color: #c45c26;
+  color: #7a3414;
+  background: #fff4ec;
+}
+
 .panel {
   border-left: 1px solid #d8d2c6;
   background: #faf7f1;
@@ -137,6 +143,37 @@
 .panel h2 {
   margin: 0 0 0.35rem;
   font-size: 1.05rem;
+}
+
+.panel h3 {
+  margin: 1rem 0 0.35rem;
+  font-size: 1rem;
+}
+
+.lookup-banner {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.lookup-banner.inside {
+  background: #e5f4ef;
+  border: 1px solid #9bc9bb;
+  color: #1a4d40;
+}
+
+.lookup-banner.outside {
+  background: #fdecea;
+  border: 1px solid #e5b4ad;
+  color: #7a1f1f;
+}
+
+.lookup-banner.muted-banner {
+  background: #ebe6dc;
+  border: 1px solid #d8d2c6;
+  color: #3d4a44;
 }
 
 .panel .code {
