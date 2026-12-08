@@ -89,6 +89,7 @@ export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
                 : null}
             </p>
           ) : null}
+          {rules.sourceNote ? <p className="regulation">{rules.sourceNote}</p> : null}
           <p className="regulation">{rules.regulation}</p>
           <ul className="rule-list">
             <RuleRow

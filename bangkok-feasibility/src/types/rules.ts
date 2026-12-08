@@ -10,6 +10,7 @@ export type ZoneRules = {
   zoneNameEn: string
   regulation: string
   mock?: boolean
+  sourceNote?: string
   allowedUses: Array<{
     use: string
     labelTh?: string
