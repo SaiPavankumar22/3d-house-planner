@@ -530,5 +530,6 @@ Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** r
 | **9** | **P5 (done):** slab fills the setback plate; tower is ~60% of that plate with extra floors for the same GFA; both checklists use the same result | Done |
 | **10** | **P6 (done):** accessible controls, persistent mock/provisional disclaimer, attribution footer, responsive polish; build and §11 engine checks green | Done |
 | **11** | **P7:** production deploy, incognito verification, Google Doc, and your MCP submission before the hard stop | Both |
+| **12** | **P8 (done):** release checklist and deployment/limitations documentation; code audit remains warning-free | Done |
 
 No re-architecture needed; mock rules unblock engine and UI while LUP and transcription catch up.
