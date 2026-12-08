@@ -13,8 +13,8 @@
 
 ## User-owned release steps
 
-- [ ] Replace the provisional LUP polygon with the real `data.go.th` cut
-- [ ] Transcribe the real ย.2 values and clauses from MR 2556
+- [ ] Replace the provisional Y5 LUP polygon with the real `data.go.th` cut
+- [ ] Finish transcribing the Y5 values and clauses from MR 2556
 - [ ] Deploy `bangkok-feasibility/dist/` to a public static host
 - [ ] Test the public URL in an incognito window
 - [ ] Add the live URL and repository URL to the Google Doc

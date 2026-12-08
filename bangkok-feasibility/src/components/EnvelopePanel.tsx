@@ -16,7 +16,7 @@ export function EnvelopePanel({ result, pending }: EnvelopePanelProps) {
         <h2>Envelope</h2>
         <p className="muted">
           {pending
-            ? 'Draw a plot inside ย.2 to compute setbacks, FAR, height, and open space.'
+            ? 'Draw a plot inside ย.5 to compute setbacks, FAR, height, and open space.'
             : 'Outside the study area — envelope is not computed.'}
         </p>
       </section>

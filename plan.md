@@ -123,7 +123,7 @@ All UI reads the **same** result object so map, 3D, rules, and checklists stay i
 | Decision | **Locked choice** |
 |----------|-------------------|
 | Area | **Phra Khanong (แขวงพระโขนง), Watthana** — BTS **On Nut** corridor |
-| Land-use code | **ย.2** (`Y2`) — medium-density residential (บัญชีท้าย MR 2556) |
+| Land-use code | **ย.5** (`Y5`) — medium-density residential (MR 2556 ข้อ 12 / บัญชีท้าย) |
 | Building types in UI | **Condo (อาคารชุด)** default (+ optional second type later) |
 | Max map bounds | ~**1 km²** bbox: 100.602–100.615° E, 13.702–13.714° N (WGS84) |
 
@@ -132,8 +132,8 @@ All UI reads the **same** result object so map, 3D, rules, and checklists stay i
 **Still required during build (parallel with P1):**
 
 1. Download **LUP** / land-use GIS: https://data.go.th/dataset/lup_polygon → cut bbox → `public/data/lup-zone.geojson`  
-2. Transcribe **ย.2** schedule row from MR 2556 into `public/data/rules/y2.json` (each value + **`clause`**). Until then, use **mock** rules with `clause: "MOCK — …"` so the engine ships on time.  
-3. **Validate** at map center: LUP polygon label is **ย.2**; if not, move default center within the same zone or document the mismatch in `zone-scope.md` (do not silently change code).
+2. Transcribe **ย.5** schedule row from MR 2556 into `public/data/rules/y5.json` (each value + **`clause`**). The indexed summary verifies FAR 4:1 and OSR 7.5%; remaining fields are still provisional.
+3. **Validate** at map center: LUP polygon label is **ย.5** after the real export is available.
 
 **Sources:** BMA page https://webportal.bangkok.go.th/cpud/page/sub/25970/ · MR PDF https://download.asa.or.th/03media/04law/cpa/mr56-bma.pdf · summary https://www.feasyonline.com/assets/documents/landuse/1001.pdf
 
@@ -207,7 +207,7 @@ Every regulated value carries a **`clause`** string (Thai MR 2556: ข้อ / �
 
 ```json
 {
-  "zoneCode": "Y2",
+  "zoneCode": "Y5",
   "regulation": "กฎกระทรวงให้ใช้บังคับผังเมืองรวมกรุงเทพมหานคร พ.ศ. 2556",
   "allowedUses": [
     { "use": "condo", "clause": "ข้อ … บัญชีท้าย (…)" }
@@ -312,7 +312,7 @@ general-machines/
       lup-zone.geojson       # LUP cut for study area
       study-area-bounds.json
       rules/
-        y2.json              # ย.2 rules; clause-linked values
+        y5.json              # ย.5 rules; clause-linked values
   src/
     components/              MapView, DrawToolbar, RulesPanel, DesignCards
     data/
@@ -353,18 +353,18 @@ general-machines/
 
 | Phase | Target window (IST) | Goals | Exit gate |
 |-------|---------------------|--------|-----------|
-| **P0 — Data (parallel)** | Dec 8, 12:00 → 18:00 | `lup-zone.geojson` (or temp single polygon); **`y2.json` mock → real** transcription started; `study-area-bounds.json` | Zone file loads; rules file validates |
-| **P1 — Scaffold (start now)** | Dec 8, 12:00 → 16:00 | **Same day as P0:** `npm create vite`; MapLibre + **free tiles**; **terra-draw** polygon + area; load **mock** `y2.json`; map centered on On Nut | Draw polygon, see m², no API keys |
-| **P2 — Zone lookup** | Dec 8, 16:00 → 20:00 | Point-in-polygon; rules panel shows clauses | Plot inside study area → **ย.2** + rules |
+| **P0 — Data (parallel)** | Dec 8, 12:00 → 18:00 | `lup-zone.geojson` (or temp single polygon); **`y5.json` provisional → real** transcription started; `study-area-bounds.json` | Zone file loads; rules file validates |
+| **P1 — Scaffold (start now)** | Dec 8, 12:00 → 16:00 | **Same day as P0:** `npm create vite`; MapLibre + **free tiles**; **terra-draw** polygon + area; load **provisional** `y5.json`; map centered on On Nut | Draw polygon, see m², no API keys |
+| **P2 — Zone lookup** | Dec 8, 16:00 → 20:00 | Point-in-polygon; rules panel shows clauses | Plot inside study area → **ย.5** + rules |
 | **P3 — Engine v1** | Dec 8, 20:00 → Dec 9, 04:00 | Setbacks + FAR + height + open space (2D footprint) | Changing road width moves envelope |
 | **P4 — 3D + OSM** | Dec 9, 04:00 → 12:00 | Three custom layer; OSM view-cache extrusions; pitch | Context buildings visible |
 | **P5 — Designs + checklist** | Dec 9, 12:00 → 18:00 | Slab + tower; pass/fail from same `FeasibilityResult` | Two designs + checklists |
 | **P6 — Polish** | Dec 9, 18:00 → Dec 10, 06:00 | UX, errors, disclaimer, attribution | **§11** mostly green |
 | **P7 — Ship & doc** | Dec 10, 06:00 → 11:54 | Public `live_url` + `repo_url`; **you** write Google Doc (7 parts); MCP submit | Incognito OK; `time_left` &gt; 0 at submit |
 
-**Buffer:** If behind at P3, ship **ย.2 + simpler setbacks** (uniform buffer) rather than broken 3D.
+**Buffer:** If behind at P3, ship **ย.5 + simpler setbacks** (uniform buffer) rather than broken 3D.
 
-**First command (P1 — do not wait for LUP):** scaffold Vite React TS, add `maplibre-gl`, `terra-draw`, `@turf/turf`, wire `public/data/rules/y2.json` mock per **§5.2**.
+**First command (P1 — do not wait for LUP):** scaffold Vite React TS, add `maplibre-gl`, `terra-draw`, `@turf/turf`, wire `public/data/rules/y5.json` provisional per **§5.2**.
 
 ---
 
@@ -415,7 +415,7 @@ Test links in incognito before submit.
 | # | Decision | Options considered | Why chosen |
 |---|----------|-------------------|------------|
 | 1 | Study area | All BTS Bangkok vs **one bbox** | **Phra Khanong (Watthana), On Nut corridor** — ~1 km²; strong OSM + LUP; see `docs/zone-scope.md` |
-| 2 | Zone code | **ย.1** vs **พ.** vs **ย.2** | **ย.2 (`Y2`)** medium-density residential; condo-first; one MR 2556 schedule row |
+| 2 | Zone code | **ย.1** vs **พ.** vs **ย.5** | **ย.5 (`Y5`)** medium-density residential; condo-first; one MR 2556 schedule row |
 | 3 | Map provider | Mapbox vs **MapLibre + free tiles** | **No token**; public repo + judges worldwide |
 | 4 | Drawing | mapbox-gl-draw vs **terra-draw** | **terra-draw** (MapLibre-friendly) |
 | 5 | Setback algorithm | uniform buffer vs **per-edge half-planes** | Per-edge inset in a local meter frame. **Front = zone front + half road reserve** so the envelope moves with road width. Side/rear from the zone JSON. |
@@ -515,17 +515,17 @@ flowchart LR
 
 ## 14. Start now (ordered)
 
-Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** rows 1–2). Run **P1 and P0 in parallel**.
+Scope is locked (**ย.5**, On Nut — **§3**, `docs/zone-scope.md`, **§12** rows 1–2). Run **P1 and P0 in parallel**.
 
 | Step | Action | Owner |
 |------|--------|--------|
-| **1** | **P1 scaffold (done in `bangkok-feasibility/`):** Vite React TS; MapLibre + OpenFreeMap (no keys); terra-draw polygon + front-edge pick; Turf area; mock `y2.json`; map On Nut | Done |
-| **2** | Add **`public/data/rules/y2.json`** **mock** (schema **§5.2**) + `loadZoneRules.ts`; rules panel can show MOCK clauses | Done |
+| **1** | **P1 scaffold (done in `bangkok-feasibility/`):** Vite React TS; MapLibre + OpenFreeMap (no keys); terra-draw polygon + front-edge pick; Turf area; provisional `y5.json`; map On Nut | Done |
+| **2** | Add **`public/data/rules/y5.json`** **provisional** (schema **§5.2**) + `loadZoneRules.ts`; rules panel shows source clauses | Done |
 | **3** | Add **`public/data/study-area-bounds.json`** from `docs/zone-scope.md` bbox; optional `maxBounds` on map | Done |
 | **4** | **P2:** provisional `lup-zone.geojson` + point-in-polygon (`zoneLookup.ts`); outside → clear message | Done (replace GeoJSON with real LUP cut later) |
 | **5** | **P3:** `runFeasibility` setbacks + FAR + height + open space; amber footprint; road-width slider | Done |
 | **6** | **P4:** Three.js envelope extrusion; OSM buildings via Overpass, cached per view; map pitch 55° | Done |
-| **7** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
+| **7** | **P0 data:** replace provisional LUP with real `data.go.th` cut; finish transcribing **ย.5** into `y5.json` | You |
 | **8** | MCP **`time_left`** after each phase | You |
 | **9** | **P5 (done):** slab fills the setback plate; tower is ~60% of that plate with extra floors for the same GFA; both checklists use the same result | Done |
 | **10** | **P6 (done):** accessible controls, persistent mock/provisional disclaimer, attribution footer, responsive polish; build and §11 engine checks green | Done |

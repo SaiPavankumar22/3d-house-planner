@@ -66,7 +66,7 @@ export function RulesPanel({ rules, lookup, loadError }: RulesPanelProps) {
 
       {lookup.status !== 'inside' || !rules ? (
         lookup.status === 'no-plot' ? (
-          <p className="muted">Rules appear here after a plot matches ย.2.</p>
+          <p className="muted">Rules appear here after a plot matches ย.5.</p>
         ) : null
       ) : (
         <>

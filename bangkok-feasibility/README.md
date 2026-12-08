@@ -5,7 +5,7 @@ Vite + React + TypeScript app for the General Machines / Silicon Bricks assignme
 ## Scope (locked)
 
 - **Study area:** Phra Khanong (Watthana), BTS On Nut corridor (~1 km²)
-- **Zone:** ย.2 (`Y2`) — mock rules in `public/data/rules/y2.json`
+- **Zone:** ย.5 (`Y5`) — provisional rules in `public/data/rules/y5.json`
 - **Map:** MapLibre GL JS + [OpenFreeMap](https://openfreemap.org/) style (**no API key**)
 - **Draw:** terra-draw polygon + front-edge pick
 - **3D:** Three.js envelope and slab/tower massing on a MapLibre custom layer
@@ -58,8 +58,8 @@ OpenStreetMap/tiles attribution is visible.
 
 ## Important limitations
 
-- `public/data/rules/y2.json` is explicitly mock data until the ย.2 values and clauses
-  are transcribed from MR 2556.
+- `public/data/rules/y5.json` keeps the remaining Y5 fields provisional until the
+  applicable values and clauses are transcribed directly from MR 2556.
 - `public/data/lup-zone.geojson` is a provisional single polygon and must be replaced
   with the real Bangkok LUP cut before treating results as authoritative.
 - Results are illustrative feasibility calculations, not legal advice or a permit.

@@ -30,14 +30,14 @@ const wideArea = area(wide!)
 assert(wideArea < narrowArea, `wider front setback should shrink footprint (${wideArea} < ${narrowArea})`)
 
 const rules: ZoneRules = {
-  zoneCode: 'Y2',
-  zoneLabelTh: 'ย.2',
-  zoneNameTh: 'ที่อยู่อาศัยหนาแน่นกลาง',
+  zoneCode: 'Y5',
+  zoneLabelTh: 'ย.5',
+  zoneNameTh: 'ที่อยู่อาศัยหนาแน่นปานกลาง',
   zoneNameEn: 'Medium-density residential',
   regulation: 'mock',
   allowedUses: [{ use: 'condo', clause: 'mock' }],
-  farMax: { value: 5, clause: 'mock' },
-  openSpaceRatioMin: { value: 0.3, clause: 'mock' },
+  farMax: { value: 4, clause: 'verified summary' },
+  openSpaceRatioMin: { value: 0.075, clause: 'verified summary' },
   heightMaxM: { value: 45, clause: 'mock' },
   setbacksM: {
     front: { value: 6, clause: 'mock' },
@@ -49,11 +49,11 @@ const rules: ZoneRules = {
 }
 
 const a = runFeasibility(
-  { plot, frontEdgeIndex: 0, roadReserveWidthM: 8, buildingType: 'condo', zoneCode: 'Y2' },
+  { plot, frontEdgeIndex: 0, roadReserveWidthM: 8, buildingType: 'condo', zoneCode: 'Y5' },
   rules,
 )
 const b = runFeasibility(
-  { plot, frontEdgeIndex: 0, roadReserveWidthM: 20, buildingType: 'condo', zoneCode: 'Y2' },
+  { plot, frontEdgeIndex: 0, roadReserveWidthM: 20, buildingType: 'condo', zoneCode: 'Y5' },
   rules,
 )
 assert(b.footprintAreaM2 < a.footprintAreaM2, 'road width 20 should shrink envelope vs 8')

@@ -36,7 +36,7 @@ export function checklistForDesign(
     gfaGap <= Math.max(1, envelope.totalFloorAreaM2 * 0.01)
 
   const useClause = rules.allowedUses.find((use) => use.use === 'condo')?.clause
-    ?? 'MOCK — replace from MR 2556 บัญชีท้าย ย.2 (permitted uses)'
+    ?? 'MOCK — verify from MR 2556 ข้อ 12 and บัญชีท้าย ย.5 (permitted uses)'
 
   return [
     {
@@ -44,7 +44,7 @@ export function checklistForDesign(
       label: 'Use',
       pass: envelope.usePermitted,
       detail: envelope.usePermitted
-        ? 'อาคารชุด is listed for ย.2'
+        ? 'อาคารชุด is listed for ย.5'
         : 'อาคารชุด is not listed for this zone',
       clause: useClause,
     },

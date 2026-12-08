@@ -15,7 +15,7 @@ export function DesignCards({ designs, selectedId, onSelect }: DesignCardsProps)
     return (
       <section className="designs">
         <h2>Designs</h2>
-        <p className="muted">Draw a plot inside ย.2 to compare a slab and a tower.</p>
+        <p className="muted">Draw a plot inside ย.5 to compare a slab and a tower.</p>
       </section>
     )
   }

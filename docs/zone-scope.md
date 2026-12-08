@@ -32,11 +32,11 @@
 
 ## 2. Zone code
 
-**Code:** **ย.2** (Romanized key in app: **`Y2`**)
+**Code:** **ย.5** (Romanized key in app: **`Y5`**)
 
-**Thai label (MR 2556 บัญชีท้าย):** ที่อยู่อาศัยหนาแน่นกลาง — **medium-density residential**.
+**Thai label (MR 2556):** ที่อยู่อาศัยหนาแน่นปานกลาง — **medium-density residential**.
 
-**Primary building type in UI:** **อาคารชุด (condominium)** — common on ย.2 parcels in this corridor.
+**Primary building type in UI:** **อาคารชุด (condominium)** — common on medium-density residential parcels in this corridor.
 
 ### Why this zone (not another)
 
@@ -47,13 +47,13 @@
 | **Mixed corridor อ.*** | Harder to defend one clean schedule row in 48h |
 | **Second zone** | Brief requires **one** zone done properly |
 
-**Validation step (P0 data):** After exporting LUP for the bbox, confirm the dominant code at the default center is **ย.2** (or adjust the default draw hint if the polygon label differs — **do not** change zone code without updating **§12** and `public/data/rules/y2.json`).
+**Validation step (P0 data):** After exporting LUP for the bbox, confirm the dominant code at the default center is **ย.5**. The national LUP endpoint currently returns HTTP 403 from this environment, so the bundled polygon remains provisional until a real export is supplied.
 
 ---
 
 ## 3. Legal sources (transcription)
 
-Transcribe numbers into `public/data/rules/y2.json` with a **`clause`** per value.
+Transcribe numbers into `public/data/rules/y5.json` with a **`clause`** per value.
 
 | Document | URL |
 |----------|-----|
@@ -71,13 +71,13 @@ Transcribe numbers into `public/data/rules/y2.json` with a **`clause`** per valu
 | File | Purpose |
 |------|---------|
 | `bangkok-feasibility/public/data/study-area-bounds.json` | `bbox`, `center`, `defaultZoom` (**exists**) |
-| `bangkok-feasibility/public/data/lup-zone.geojson` | LUP features with `zoneCode` / labels for **ย.2** (and neighbors only if needed for context) |
-| `bangkok-feasibility/public/data/rules/y2.json` | Rule values + `clause` — **mock** until transcription done; replace numbers before submit (**exists**) |
+| `bangkok-feasibility/public/data/lup-zone.geojson` | LUP features with `zoneCode` / labels for **ย.5** (and neighbors only if needed for context) |
+| `bangkok-feasibility/public/data/rules/y5.json` | Rule values + `clause` — provisional until transcription done (**exists**) |
 
 ---
 
 ## 5. Mock rules (scaffold only)
 
-Until MR transcription is finished, the app may load **placeholder** limits in `y2.json` marked `"clause": "MOCK — replace from MR 2556 บัญชีท้าย ย.2"`. Engine and UI wiring use the same schema as production rules.
+Until MR transcription is finished, the app may load **provisional** limits in `y5.json`. The indexed summary verifies Y5 FAR 4:1 and OSR 7.5%; the remaining values must be checked against the direct MR 2556 schedule. Engine and UI wiring use the same schema as production rules.
 
 **Clock:** Assignment deadline **2026-12-10 ~11:54 IST** (48h from `start_assignment`). Check remaining time with MCP `time_left` after each phase (plan **§9**).

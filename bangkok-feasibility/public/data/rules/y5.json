@@ -1,0 +1,50 @@
+{
+  "zoneCode": "Y5",
+  "zoneLabelTh": "ย.5",
+  "zoneNameTh": "ที่อยู่อาศัยหนาแน่นปานกลาง",
+  "zoneNameEn": "Medium-density residential",
+  "regulation": "กฎกระทรวงให้ใช้บังคับผังเมืองรวมกรุงเทพมหานคร พ.ศ. 2556",
+  "mock": true,
+  "sourceNote": "FAR 4:1 and OSR 7.5% are verified against the indexed Bangkok land-use summary; remaining fields require direct MR 2556 schedule transcription.",
+  "allowedUses": [
+    {
+      "use": "condo",
+      "labelTh": "อาคารชุด",
+      "clause": "MOCK — verify อาคารชุด permission and conditions against MR 2556 ข้อ 12 and บัญชีท้าย ย.5"
+    }
+  ],
+  "farMax": {
+    "value": 4.0,
+    "clause": "Verified summary: FAR ไม่เกิน 4:1 for ย.5; confirm against MR 2556 ข้อ 12 before submit"
+  },
+  "openSpaceRatioMin": {
+    "value": 0.075,
+    "clause": "Verified summary: OSRไม่น้อยกว่า 7.5% for ย.5; confirm calculation conditions against MR 2556 before submit"
+  },
+  "heightMaxM": {
+    "value": 45,
+    "clause": "MOCK — transcribe the applicable height condition from MR 2556 for the selected Y5 parcel"
+  },
+  "setbacksM": {
+    "front": {
+      "value": 6,
+      "clause": "MOCK — transcribe the applicable front setback condition from MR 2556 for Y5"
+    },
+    "side": {
+      "value": 2,
+      "clause": "MOCK — transcribe the applicable side setback condition from MR 2556 for Y5"
+    },
+    "rear": {
+      "value": 2,
+      "clause": "MOCK — transcribe the applicable rear setback condition from MR 2556 for Y5"
+    }
+  },
+  "minPlotWidthM": {
+    "value": 6,
+    "clause": "MOCK — transcribe the applicable minimum plot width condition from MR 2556 for Y5"
+  },
+  "floorHeightM": {
+    "value": 3.0,
+    "clause": "MOCK — assumed floor-to-floor for massing (not a zoning clause)"
+  }
+}
