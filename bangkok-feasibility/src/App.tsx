@@ -95,7 +95,7 @@ function App() {
     <div className="app-shell">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Bangkok plot feasibility · P5 designs</p>
+          <p className="eyebrow">Bangkok plot feasibility · P6 release candidate</p>
           <h1>Phra Khanong · ย.2 (Y2)</h1>
           <p className="subtitle">
             The amber shell is the setback envelope. Slab fills that plate; tower uses
@@ -156,6 +156,10 @@ function App() {
           {contextStatus === 'ready' ? (
             <p className="map-hint context">Context buildings © OpenStreetMap contributors</p>
           ) : null}
+          <p className="map-disclaimer">
+            Illustrative feasibility only. Rules and the zoning polygon are mock/provisional
+            until replaced with the cited Bangkok planning data.
+          </p>
         </div>
         <div className="side-stack">
           <RulesPanel
@@ -171,6 +175,10 @@ function App() {
           />
         </div>
       </div>
+      <footer className="app-footer">
+        <span>Data: OpenFreeMap, OpenStreetMap, provisional LUP, mock ย.2 rules.</span>
+        <span>Not legal advice · Verify with the current MR 2556 schedule.</span>
+      </footer>
     </div>
   )
 }

@@ -137,6 +137,21 @@
   bottom: 2.6rem;
 }
 
+.map-disclaimer {
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  top: 0.75rem;
+  margin: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #e6d285;
+  border-radius: 6px;
+  background: rgba(255, 248, 220, 0.94);
+  color: #5d4b14;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
 .side-stack {
   border-left: 1px solid #d8d2c6;
   background: #faf7f1;
@@ -164,6 +179,7 @@
 
 .envelope {
   padding: 0.25rem 1rem 1.25rem;
+  border-top: 1px solid #e4ddd2;
 }
 
 .envelope h2 {
@@ -405,6 +421,18 @@
   color: #9b2c2c;
 }
 
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.45rem 1.25rem;
+  border-top: 1px solid #d8d2c6;
+  background: #ebe6dc;
+  color: #5c6b63;
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
 @media (max-width: 840px) {
   .workspace {
     grid-template-columns: 1fr;
@@ -414,5 +442,10 @@
   .side-stack {
     border-left: none;
     border-top: 1px solid #d8d2c6;
+  }
+
+  .app-footer {
+    flex-direction: column;
+    gap: 0.15rem;
   }
 }

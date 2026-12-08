@@ -528,6 +528,7 @@ Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** r
 | **7** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
 | **8** | MCP **`time_left`** after each phase | You |
 | **9** | **P5 (done):** slab fills the setback plate; tower is ~60% of that plate with extra floors for the same GFA; both checklists use the same result | Done |
-| **10** | Continue **§9** **P6→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
+| **10** | **P6 (done):** accessible controls, persistent mock/provisional disclaimer, attribution footer, responsive polish; build and §11 engine checks green | Done |
+| **11** | **P7:** production deploy, incognito verification, Google Doc, and your MCP submission before the hard stop | Both |
 
 No re-architecture needed; mock rules unblock engine and UI while LUP and transcription catch up.

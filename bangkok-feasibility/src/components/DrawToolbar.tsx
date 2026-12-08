@@ -22,12 +22,13 @@ export function DrawToolbar({
   onRoadWidthChange,
 }: DrawToolbarProps) {
   return (
-    <div className="toolbar">
+    <div className="toolbar" aria-label="Plot controls">
       <div className="toolbar-group">
         <button
           type="button"
           className={mode === 'polygon' ? 'active' : undefined}
           onClick={() => onModeChange('polygon')}
+          aria-pressed={mode === 'polygon'}
         >
           Draw plot
         </button>
@@ -36,6 +37,7 @@ export function DrawToolbar({
           className={mode === 'select' ? 'active' : undefined}
           onClick={() => onModeChange('select')}
           disabled={!hasPlot}
+          aria-pressed={mode === 'select'}
         >
           Edit plot
         </button>
@@ -45,6 +47,7 @@ export function DrawToolbar({
           onClick={() => onModeChange('front-edge')}
           disabled={!hasPlot}
           title="Click the edge that faces the road"
+          aria-pressed={mode === 'front-edge'}
         >
           Pick front edge
         </button>
@@ -52,19 +55,21 @@ export function DrawToolbar({
           Clear
         </button>
       </div>
-      <label className="road-width">
+      <label className="road-width" htmlFor="road-width">
         Road width
         <input
+          id="road-width"
           type="range"
           min={4}
           max={30}
           step={1}
           value={roadWidthM}
           onChange={(event) => onRoadWidthChange(Number(event.target.value))}
+          aria-valuetext={`${roadWidthM} metres`}
         />
         <strong>{roadWidthM} m</strong>
       </label>
-      <div className="toolbar-stats">
+      <div className="toolbar-stats" aria-live="polite">
         <span>
           Area:{' '}
           <strong>
