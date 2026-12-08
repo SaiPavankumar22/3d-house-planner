@@ -12,7 +12,7 @@ const copy = {
     roadWidth: 'Road width',
     area: 'Area',
     frontEdge: 'Front edge',
-    releaseCandidate: 'P6 release candidate',
+    prototype: 'prototype',
     subtitle:
       'The amber shell is the setback envelope. Slab fills that plate; tower uses about 60% of it and adds floors for the same floor area.',
     illustrative: 'Illustrative only — not a permit and not legal advice.',
@@ -79,6 +79,7 @@ const copy = {
     checkSetbacks: 'Setbacks',
     checkRoad: 'Road reserve',
     checkEnvelopeGfa: 'Envelope GFA',
+    failingRules: 'Failing rules',
   },
   th: {
     english: 'English',
@@ -91,7 +92,7 @@ const copy = {
     roadWidth: 'ความกว้างเขตทาง',
     area: 'พื้นที่',
     frontEdge: 'ด้านหน้า',
-    releaseCandidate: 'รุ่นเตรียมเผยแพร่ P6',
+    prototype: 'ต้นแบบ',
     subtitle:
       'กรอบสีอำพันคือขอบเขตการก่อสร้างหลังหักระยะร่น อาคารแบบแผ่นเต็มพื้นที่ ส่วนอาคารสูงใช้พื้นที่ประมาณ 60% และเพิ่มจำนวนชั้นให้ได้พื้นที่รวมใกล้เคียงกัน',
     illustrative: 'เป็นการประเมินเบื้องต้น ไม่ใช่ใบอนุญาตและไม่ใช่คำแนะนำทางกฎหมาย',
@@ -156,6 +157,7 @@ const copy = {
     checkSetbacks: 'ระยะร่น',
     checkRoad: 'เขตทาง',
     checkEnvelopeGfa: 'พื้นที่อาคารรวมในขอบเขต',
+    failingRules: 'ข้อกำหนดที่ไม่ผ่าน',
   },
 } as const
 

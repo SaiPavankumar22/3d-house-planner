@@ -71,6 +71,21 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
             <p className="formula">
               {design.id === 'slab' ? t(language, 'slabSummary') : t(language, 'towerSummary')}
             </p>
+            {design.checklist.some((row) => !row.pass) ? (
+              <div className="failing-rules">
+                <strong>{t(language, 'failingRules')}</strong>
+                <ul>
+                  {design.checklist
+                    .filter((row) => !row.pass)
+                    .map((row) => (
+                      <li key={row.id}>
+                        <strong>{checkLabel(row.id, language, row.label)}</strong>
+                        <span>{row.detail}</span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : null}
             <dl className="stats">
               <div>
                 <dt>{t(language, 'plate')}</dt>

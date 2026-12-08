@@ -304,6 +304,35 @@
   box-shadow: inset 0 0 0 1px #1d6f5c;
 }
 
+.failing-rules {
+  margin: 0.65rem 0;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #e5b4ad;
+  border-radius: 6px;
+  background: #fff4f2;
+  color: #7a1f1f;
+  font-size: 0.78rem;
+}
+
+.failing-rules > strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.failing-rules ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.failing-rules li {
+  margin: 0.25rem 0;
+}
+
+.failing-rules li span {
+  display: block;
+  color: #3d4a44;
+}
+
 .swatch {
   width: 0.85rem;
   height: 0.85rem;

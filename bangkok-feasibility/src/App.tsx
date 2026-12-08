@@ -98,7 +98,7 @@ function App() {
       <header className="app-header">
         <div>
           <div className="header-row">
-            <p className="eyebrow">Bangkok plot feasibility · {t(language, 'releaseCandidate')}</p>
+            <p className="eyebrow">Bangkok plot feasibility · {t(language, 'prototype')}</p>
             <div className="language-toggle" aria-label="Language">
               <button
                 type="button"
