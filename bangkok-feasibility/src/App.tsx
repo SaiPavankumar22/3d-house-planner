@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Polygon } from 'geojson'
 import { DrawToolbar } from './components/DrawToolbar'
+import { EnvelopePanel } from './components/EnvelopePanel'
 import { MapView, type DrawToolMode } from './components/MapView'
 import { RulesPanel } from './components/RulesPanel'
 import { loadLupZone } from './data/loadLupZone'
 import { loadStudyArea } from './data/loadStudyArea'
 import { loadZoneRules } from './data/loadZoneRules'
 import { lookupZoneFromPlot } from './engine/zoneLookup'
+import type { FeasibilityInput } from './engine/types'
+import { useFeasibility } from './hooks/useFeasibility'
 import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
 import './App.css'
@@ -20,6 +23,7 @@ function App() {
   const [plot, setPlot] = useState<Polygon | null>(null)
   const [areaM2, setAreaM2] = useState<number | null>(null)
   const [frontEdgeIndex, setFrontEdgeIndex] = useState<number | null>(null)
+  const [roadWidthM, setRoadWidthM] = useState(12)
   const clearDrawRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
@@ -58,6 +62,19 @@ function App() {
       ? (rulesByCode[lookup.zoneCode] ?? null)
       : null
 
+  const feasibilityInput = useMemo<FeasibilityInput | null>(() => {
+    if (!plot || lookup.status !== 'inside' || !lookup.zoneCode) return null
+    return {
+      plot,
+      frontEdgeIndex: frontEdgeIndex ?? 0,
+      roadReserveWidthM: roadWidthM,
+      buildingType: 'condo',
+      zoneCode: lookup.zoneCode,
+    }
+  }, [plot, lookup, frontEdgeIndex, roadWidthM])
+
+  const result = useFeasibility(feasibilityInput, activeRules)
+
   const onPlotChange = useCallback((next: Polygon | null, nextArea: number | null) => {
     setPlot(next)
     setAreaM2(nextArea)
@@ -73,11 +90,11 @@ function App() {
     <div className="app-shell">
       <header className="app-header">
         <div>
-          <p className="eyebrow">Bangkok plot feasibility · P2 zone lookup</p>
+          <p className="eyebrow">Bangkok plot feasibility · P3 envelope</p>
           <h1>Phra Khanong · ย.2 (Y2)</h1>
           <p className="subtitle">
-            Draw a plot inside the highlighted zoning polygon. Centroid
-            point-in-polygon selects the zone and loads clause-linked rules.
+            Draw a plot inside the green zone. The amber footprint is the
+            setback envelope. Move road width to change the front inset.
           </p>
         </div>
       </header>
@@ -89,6 +106,8 @@ function App() {
         hasPlot={plot != null}
         areaM2={areaM2}
         frontEdgeIndex={frontEdgeIndex}
+        roadWidthM={roadWidthM}
+        onRoadWidthChange={setRoadWidthM}
       />
 
       <div className="workspace">
@@ -97,6 +116,7 @@ function App() {
             <MapView
               studyArea={studyArea}
               lup={lup}
+              footprint={result?.footprint2d ?? null}
               toolMode={toolMode}
               frontEdgeIndex={frontEdgeIndex}
               onPlotChange={onPlotChange}
@@ -117,11 +137,14 @@ function App() {
             <p className="map-hint warn">Outside study area — redraw inside the green zone.</p>
           ) : null}
         </div>
-        <RulesPanel
-          rules={activeRules}
-          lookup={lookup}
-          loadError={loadError}
-        />
+        <div className="side-stack">
+          <RulesPanel
+            rules={activeRules}
+            lookup={lookup}
+            loadError={loadError}
+          />
+          <EnvelopePanel result={result} pending={lookup.status !== 'outside'} />
+        </div>
       </div>
     </div>
   )

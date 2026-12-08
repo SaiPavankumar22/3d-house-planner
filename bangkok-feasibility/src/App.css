@@ -133,11 +133,87 @@
   background: #fff4ec;
 }
 
-.panel {
+.side-stack {
   border-left: 1px solid #d8d2c6;
   background: #faf7f1;
-  padding: 1rem 1rem 1.5rem;
   overflow: auto;
+  min-height: 0;
+}
+
+.panel {
+  background: transparent;
+  padding: 1rem 1rem 0.5rem;
+  overflow: visible;
+}
+
+.road-width {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.875rem;
+  color: #3d4a44;
+}
+
+.road-width input[type='range'] {
+  width: 8rem;
+}
+
+.envelope {
+  padding: 0.25rem 1rem 1.25rem;
+}
+
+.envelope h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.formula {
+  margin: 0 0 0.75rem;
+  font-size: 0.75rem;
+  color: #5c6b63;
+  line-height: 1.4;
+}
+
+.stats {
+  margin: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.stats div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.88rem;
+}
+
+.stats dt {
+  color: #3d4a44;
+}
+
+.stats dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 650;
+}
+
+.stat-note {
+  font-weight: 450;
+  color: #5c6b63;
+}
+
+.pass {
+  color: #1d6f5c;
+}
+
+.fail {
+  color: #9b2c2c;
+}
+
+.binding {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #3d4a44;
 }
 
 .panel h2 {
@@ -255,7 +331,7 @@
     grid-template-rows: minmax(360px, 55vh) auto;
   }
 
-  .panel {
+  .side-stack {
     border-left: none;
     border-top: 1px solid #d8d2c6;
   }

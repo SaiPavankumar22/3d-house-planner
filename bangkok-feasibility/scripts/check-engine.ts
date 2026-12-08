@@ -1,0 +1,77 @@
+import { area } from '@turf/turf'
+import type { Polygon } from 'geojson'
+import { footprintAfterSetbacks } from '../src/engine/setbacks.ts'
+import { runFeasibility } from '../src/engine/runFeasibility.ts'
+import type { ZoneRules } from '../src/types/rules.ts'
+
+function assert(cond: unknown, message: string): void {
+  if (!cond) throw new Error(message)
+}
+
+const plot: Polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [100.605, 13.705],
+      [100.6054, 13.705],
+      [100.6054, 13.70525],
+      [100.605, 13.70525],
+      [100.605, 13.705],
+    ],
+  ],
+}
+
+const narrow = footprintAfterSetbacks(plot, 0, 6, 2, 2)
+const wide = footprintAfterSetbacks(plot, 0, 14, 2, 2)
+assert(narrow, 'narrow footprint exists')
+assert(wide, 'wide footprint exists')
+const narrowArea = area(narrow!)
+const wideArea = area(wide!)
+assert(wideArea < narrowArea, `wider front setback should shrink footprint (${wideArea} < ${narrowArea})`)
+
+const rules: ZoneRules = {
+  zoneCode: 'Y2',
+  zoneLabelTh: 'ย.2',
+  zoneNameTh: 'ที่อยู่อาศัยหนาแน่นกลาง',
+  zoneNameEn: 'Medium-density residential',
+  regulation: 'mock',
+  allowedUses: [{ use: 'condo', clause: 'mock' }],
+  farMax: { value: 5, clause: 'mock' },
+  openSpaceRatioMin: { value: 0.3, clause: 'mock' },
+  heightMaxM: { value: 45, clause: 'mock' },
+  setbacksM: {
+    front: { value: 6, clause: 'mock' },
+    side: { value: 2, clause: 'mock' },
+    rear: { value: 2, clause: 'mock' },
+  },
+  minPlotWidthM: { value: 6, clause: 'mock' },
+  floorHeightM: { value: 3, clause: 'mock' },
+}
+
+const a = runFeasibility(
+  { plot, frontEdgeIndex: 0, roadReserveWidthM: 8, buildingType: 'condo', zoneCode: 'Y2' },
+  rules,
+)
+const b = runFeasibility(
+  { plot, frontEdgeIndex: 0, roadReserveWidthM: 20, buildingType: 'condo', zoneCode: 'Y2' },
+  rules,
+)
+assert(b.footprintAreaM2 < a.footprintAreaM2, 'road width 20 should shrink envelope vs 8')
+assert(b.appliedFrontSetbackM > a.appliedFrontSetbackM, 'front setback should increase with road width')
+assert(a.floorCount > 0, 'expected at least one floor')
+assert(a.totalFloorAreaM2 <= a.gfaMaxM2 + 1e-6, 'GFA stays within FAR')
+console.log(
+  JSON.stringify(
+    {
+      narrowArea: Math.round(narrowArea),
+      wideArea: Math.round(wideArea),
+      road8: Math.round(a.footprintAreaM2),
+      road20: Math.round(b.footprintAreaM2),
+      floors: a.floorCount,
+      binding: a.binding,
+      openPass: a.openSpace.pass,
+    },
+    null,
+    2,
+  ),
+)

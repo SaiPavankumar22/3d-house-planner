@@ -1,0 +1,91 @@
+import { area } from '@turf/turf'
+import type { ZoneRules } from '../types/rules'
+import { footprintAfterSetbacks, minAxisWidthM } from './setbacks'
+import type { FeasibilityInput, FeasibilityResult, OpenSpaceCheck } from './types'
+
+/**
+ * Illustrative until MR 2556 transcription:
+ * front inset = zone front setback + half the road reserve width,
+ * so the envelope moves whenever the road-width control changes.
+ */
+export function appliedFrontSetbackM(zoneFrontM: number, roadReserveWidthM: number): number {
+  return zoneFrontM + Math.max(0, roadReserveWidthM) / 2
+}
+
+export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): FeasibilityResult {
+  const plotAreaM2 = area(input.plot)
+  const floorHeightM = rules.floorHeightM?.value ?? 3
+  const heightLimitM = rules.heightMaxM.value
+  const frontM = appliedFrontSetbackM(rules.setbacksM.front.value, input.roadReserveWidthM)
+  const sideM = rules.setbacksM.side.value
+  const rearM = rules.setbacksM.rear.value
+
+  const footprint2d = footprintAfterSetbacks(input.plot, input.frontEdgeIndex, frontM, sideM, rearM)
+  const footprintAreaM2 = footprint2d ? area(footprint2d) : 0
+
+  const gfaMaxM2 = Math.max(0, rules.farMax.value) * plotAreaM2
+  const floorsByHeight = Math.max(0, Math.floor(heightLimitM / floorHeightM))
+  const floorsByFar =
+    footprintAreaM2 > 0.5 ? Math.floor(gfaMaxM2 / footprintAreaM2) : 0
+  const floorCount =
+    footprint2d == null ? 0 : Math.max(0, Math.min(floorsByHeight, floorsByFar))
+  const totalFloorAreaM2 = Math.min(gfaMaxM2, floorCount * footprintAreaM2)
+  const achievableHeightM = floorCount * floorHeightM
+
+  let binding: FeasibilityResult['binding'] = 'none'
+  if (!footprint2d || footprintAreaM2 < 0.5) binding = 'setbacks'
+  else if (floorsByFar < floorsByHeight) binding = 'far'
+  else if (floorsByHeight < floorsByFar) binding = 'height'
+  else binding = 'both'
+
+  const actualOpenM2 = Math.max(0, plotAreaM2 - footprintAreaM2)
+  const openSpace = openSpaceCheck(actualOpenM2, totalFloorAreaM2, rules.openSpaceRatioMin.value)
+  const minPlotWidthM = minAxisWidthM(input.plot)
+  const usePermitted = rules.allowedUses.some((use) => use.use === input.buildingType)
+
+  return {
+    zoneCode: input.zoneCode,
+    buildingType: input.buildingType,
+    usePermitted,
+    plotAreaM2,
+    footprintAreaM2,
+    footprint2d,
+    appliedFrontSetbackM: frontM,
+    appliedSideSetbackM: sideM,
+    appliedRearSetbackM: rearM,
+    heightLimitM,
+    achievableHeightM,
+    floorHeightM,
+    floorCount,
+    gfaMaxM2,
+    totalFloorAreaM2,
+    binding,
+    openSpace,
+    minPlotWidthM,
+    minPlotWidthRequiredM: rules.minPlotWidthM.value,
+    minPlotWidthPass: minPlotWidthM + 1e-6 >= rules.minPlotWidthM.value,
+    envelope3d: { floorHeightM, maxHeightM: achievableHeightM },
+  }
+}
+
+function openSpaceCheck(actualM2: number, gfaM2: number, minRatio: number): OpenSpaceCheck {
+  if (gfaM2 <= 0) {
+    return {
+      requiredM2: 0,
+      actualM2,
+      ratio: Number.POSITIVE_INFINITY,
+      minRatio,
+      pass: true,
+      basis: 'open-ground-over-gfa',
+    }
+  }
+  const ratio = actualM2 / gfaM2
+  return {
+    requiredM2: minRatio * gfaM2,
+    actualM2,
+    ratio,
+    minRatio,
+    pass: ratio + 1e-9 >= minRatio,
+    basis: 'open-ground-over-gfa',
+  }
+}

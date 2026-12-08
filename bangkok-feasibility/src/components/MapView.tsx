@@ -23,6 +23,7 @@ export type DrawToolMode = 'polygon' | 'select' | 'front-edge'
 type MapViewProps = {
   studyArea: StudyAreaBounds
   lup: LupFeatureCollection | null
+  footprint: Polygon | null
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
   onPlotChange: (plot: Polygon | null, areaM2: number | null) => void
@@ -32,6 +33,9 @@ type MapViewProps = {
 
 const FRONT_SOURCE = 'front-edge-source'
 const FRONT_LAYER = 'front-edge-layer'
+const FOOTPRINT_SOURCE = 'footprint-source'
+const FOOTPRINT_FILL = 'footprint-fill'
+const FOOTPRINT_LINE = 'footprint-line'
 const LUP_SOURCE = 'lup-zone-source'
 const LUP_FILL = 'lup-zone-fill'
 const LUP_LINE = 'lup-zone-line'
@@ -42,6 +46,7 @@ const FREE_STYLE = 'https://tiles.openfreemap.org/styles/bright'
 export function MapView({
   studyArea,
   lup,
+  footprint,
   toolMode,
   frontEdgeIndex,
   onPlotChange,
@@ -153,6 +158,31 @@ export function MapView({
         },
       })
 
+      map.addSource(FOOTPRINT_SOURCE, {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      })
+
+      map.addLayer({
+        id: FOOTPRINT_FILL,
+        type: 'fill',
+        source: FOOTPRINT_SOURCE,
+        paint: {
+          'fill-color': '#c45c26',
+          'fill-opacity': 0.35,
+        },
+      })
+
+      map.addLayer({
+        id: FOOTPRINT_LINE,
+        type: 'line',
+        source: FOOTPRINT_SOURCE,
+        paint: {
+          'line-color': '#8a3d12',
+          'line-width': 2,
+        },
+      })
+
       map.addSource(FRONT_SOURCE, {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
@@ -255,6 +285,19 @@ export function MapView({
     if (!source) return
     source.setData(lup ?? { type: 'FeatureCollection', features: [] })
   }, [lup])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const source = map.getSource(FOOTPRINT_SOURCE) as GeoJSONSource | undefined
+    if (!source) return
+    source.setData({
+      type: 'FeatureCollection',
+      features: footprint
+        ? [{ type: 'Feature', properties: { role: 'envelope' }, geometry: footprint }]
+        : [],
+    })
+  }, [footprint])
 
   return <div ref={containerRef} className="map-canvas" />
 }

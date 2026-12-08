@@ -7,6 +7,8 @@ type DrawToolbarProps = {
   hasPlot: boolean
   areaM2: number | null
   frontEdgeIndex: number | null
+  roadWidthM: number
+  onRoadWidthChange: (widthM: number) => void
 }
 
 export function DrawToolbar({
@@ -16,6 +18,8 @@ export function DrawToolbar({
   hasPlot,
   areaM2,
   frontEdgeIndex,
+  roadWidthM,
+  onRoadWidthChange,
 }: DrawToolbarProps) {
   return (
     <div className="toolbar">
@@ -48,6 +52,18 @@ export function DrawToolbar({
           Clear
         </button>
       </div>
+      <label className="road-width">
+        Road width
+        <input
+          type="range"
+          min={4}
+          max={30}
+          step={1}
+          value={roadWidthM}
+          onChange={(event) => onRoadWidthChange(Number(event.target.value))}
+        />
+        <strong>{roadWidthM} m</strong>
+      </label>
       <div className="toolbar-stats">
         <span>
           Area:{' '}

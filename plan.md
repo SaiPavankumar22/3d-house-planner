@@ -418,12 +418,12 @@ Test links in incognito before submit.
 | 2 | Zone code | **ย.1** vs **พ.** vs **ย.2** | **ย.2 (`Y2`)** medium-density residential; condo-first; one MR 2556 schedule row |
 | 3 | Map provider | Mapbox vs **MapLibre + free tiles** | **No token**; public repo + judges worldwide |
 | 4 | Drawing | mapbox-gl-draw vs **terra-draw** | **terra-draw** (MapLibre-friendly) |
-| 5 | Setback algorithm | uniform buffer vs per-edge | |
-| 6 | GFA definition | footprint vs total floor area | |
+| 5 | Setback algorithm | uniform buffer vs **per-edge half-planes** | Per-edge inset in a local meter frame. **Front = zone front + half road reserve** so the envelope moves with road width. Side/rear from the zone JSON. |
+| 6 | GFA definition | footprint vs **total floor area** | **GFA** = floors × footprint, capped by `FAR × plot area`. Open space = (plot − footprint) / GFA. |
 | 7 | Site context | **OSM once per map view**, memory cache | Real buildings/roads without paid APIs |
 | 8 | Rule data | JSON **per zone** with **clause** on each value | Traceable to MR 2556 for grading |
 | 9 | Runtime | **No AI** in engine | Deterministic, testable, honest one-pager |
-| 10 | CRS for area math | WGS84 vs UTM47N | |
+| 10 | CRS for area math | WGS84 geodesic vs projected | **Turf area** (geodesic m²) for plot/GFA. Setback inset uses a **local equirectangular meter frame** at the plot centroid (site-scale stand-in for UTM47N). |
 
 ---
 
@@ -523,8 +523,9 @@ Scope is locked (**ย.2**, On Nut — **§3**, `docs/zone-scope.md`, **§12** r
 | **2** | Add **`public/data/rules/y2.json`** **mock** (schema **§5.2**) + `loadZoneRules.ts`; rules panel can show MOCK clauses | Done |
 | **3** | Add **`public/data/study-area-bounds.json`** from `docs/zone-scope.md` bbox; optional `maxBounds` on map | Done |
 | **4** | **P2:** provisional `lup-zone.geojson` + point-in-polygon (`zoneLookup.ts`); outside → clear message | Done (replace GeoJSON with real LUP cut later) |
-| **5** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
-| **6** | MCP **`time_left`** after each phase | You |
-| **7** | Continue **§9** **P3→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
+| **5** | **P3:** `runFeasibility` setbacks + FAR + height + open space; amber footprint; road-width slider | Done |
+| **6** | **P0 data:** replace provisional LUP with real `data.go.th` cut; transcribe **ย.2** into `y2.json` | You |
+| **7** | MCP **`time_left`** after each phase | You |
+| **8** | Continue **§9** **P4→P7**; feature freeze **2026-12-10 ~05:54 IST** | Both |
 
 No re-architecture needed; mock rules unblock engine and UI while LUP and transcription catch up.
