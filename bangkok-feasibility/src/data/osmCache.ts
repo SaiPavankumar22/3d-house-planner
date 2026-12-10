@@ -22,44 +22,81 @@ type CacheEntry = {
   info: OsmLoadInfo
 }
 
+/**
+ * CORS-friendly Overpass endpoints, tried in order. overpass.openstreetmap.fr is left out on
+ * purpose: it sends no CORS headers, so browsers on localhost cannot read its answers.
+ */
 const ENDPOINTS = [
-  'https://overpass.openstreetmap.fr/api/interpreter',
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
+  // Third fallback: slower, but answers when the two above are overloaded or their database
+  // is down (both happened while testing). Browser fetch from localhost works (CORS open).
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ]
 
 const PAD_DEG = 0.0015
 const MAX_FEATURES = 500
-/** Per-mirror request limit. All mirrors run in parallel, so one attempt is bounded by this. */
-const REQUEST_TIMEOUT_MS = 10_000
-const MAX_ATTEMPTS = 2
-const RETRY_DELAY_MS = 1_000
+/** Server-side limit sent in the query header; keeps slow queries from turning into 502s. */
+const SERVER_TIMEOUT_S = 15
+/** Client-side limit per mirror. Slow mirrors still stream a large answer after the server limit. */
+const REQUEST_TIMEOUT_MS = 30_000
+/** If the first mirror has not answered after this long, the next one is started as well. */
+const HEDGE_DELAY_MS = 4_000
+/** After every mirror failed, repeat requests inside this window reuse the failure. */
+const FAILURE_COOLDOWN_MS = 8_000
+const MAX_CACHE_ENTRIES = 6
 
 type LoadResult = { data: FeatureCollection<Polygon>; info: OsmLoadInfo }
 
-let cache: CacheEntry | null = null
-let inflightKey: string | null = null
-let inflight: Promise<LoadResult> | null = null
+/** Session cache: the most recent areas, newest last. */
+const cache: CacheEntry[] = []
+/** Only one network request is ever in flight; a different area aborts it. */
+let inflight: { key: string; controller: AbortController; promise: Promise<LoadResult> } | null = null
+let lastFailure: { key: string; at: number; error: Error } | null = null
 
 const empty: FeatureCollection<Polygon> = { type: 'FeatureCollection', features: [] }
 
-export function centerInsideCache(lng: number, lat: number): boolean {
-  if (!cache) return false
-  const { west, south, east, north } = cache.bbox
-  return lng >= west && lng <= east && lat >= south && lat <= north
+function findCovering(lng: number, lat: number): CacheEntry | null {
+  for (let i = cache.length - 1; i >= 0; i--) {
+    const { west, south, east, north } = cache[i].bbox
+    if (lng >= west && lng <= east && lat >= south && lat <= north) return cache[i]
+  }
+  return null
 }
 
-/** Forget the cached area so the next load asks the servers again. */
-export function clearOsmCache(): void {
-  cache = null
+export function centerInsideCache(lng: number, lat: number): boolean {
+  return findCovering(lng, lat) !== null
 }
+
+/** Forget every cached area (and the last failure) so the next load asks the servers again. */
+export function clearOsmCache(): void {
+  cache.length = 0
+  lastFailure = null
+}
+
+/** Cancels the request that is currently in flight, if any. */
+export function abortOsmLoad(): void {
+  inflight?.controller.abort()
+  inflight = null
+}
+
+/**
+ * A pitched map view reports a very wide bounding box (it includes the horizon). Querying all
+ * of it is slow and mostly invisible, so the request is limited to this half-span around the
+ * view centre, about 440 m each way.
+ */
+const MAX_HALF_SPAN_DEG = 0.004
 
 function expand(view: ViewBBox): ViewBBox {
+  const centerLng = (view.west + view.east) / 2
+  const centerLat = (view.south + view.north) / 2
+  const halfLng = Math.min((view.east - view.west) / 2, MAX_HALF_SPAN_DEG)
+  const halfLat = Math.min((view.north - view.south) / 2, MAX_HALF_SPAN_DEG)
   return {
-    west: view.west - PAD_DEG,
-    south: view.south - PAD_DEG,
-    east: view.east + PAD_DEG,
-    north: view.north + PAD_DEG,
+    west: centerLng - halfLng - PAD_DEG,
+    south: centerLat - halfLat - PAD_DEG,
+    east: centerLng + halfLng + PAD_DEG,
+    north: centerLat + halfLat + PAD_DEG,
   }
 }
 
@@ -68,9 +105,17 @@ function cacheKey(bbox: ViewBBox): string {
   return `${r(bbox.west)},${r(bbox.south)},${r(bbox.east)},${r(bbox.north)}`
 }
 
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError'
+}
+
 /**
  * OSM building footprints for the current map view.
- * Reuses the in-memory result while the view center stays inside the cached bbox.
+ *
+ * - Answers from the session cache while the view centre stays inside a cached area.
+ * - Joins an identical request that is already in flight (deduplication).
+ * - Aborts an in-flight request for a different area before starting the new one.
+ * - Backs off after a total failure so a rate-limited (429) server is not hammered.
  */
 export async function loadOsmBuildings(view: ViewBBox): Promise<{
   data: FeatureCollection<Polygon>
@@ -79,87 +124,122 @@ export async function loadOsmBuildings(view: ViewBBox): Promise<{
 }> {
   const centerLng = (view.west + view.east) / 2
   const centerLat = (view.south + view.north) / 2
-  if (centerInsideCache(centerLng, centerLat) && cache) {
-    return { data: cache.data, info: cache.info, cacheHit: true }
-  }
+  const hit = findCovering(centerLng, centerLat)
+  if (hit) return { data: hit.data, info: hit.info, cacheHit: true }
 
   const bbox = expand(view)
   const key = cacheKey(bbox)
-  if (!inflight || inflightKey !== key) {
-    inflightKey = key
-    inflight = fetchBuildings(bbox).finally(() => {
-      if (inflightKey === key) {
-        inflight = null
-        inflightKey = null
-      }
-    })
+
+  if (lastFailure && Date.now() - lastFailure.at < FAILURE_COOLDOWN_MS) {
+    throw lastFailure.error
   }
 
-  const { data, info } = await inflight
-  cache = { bbox, data, info }
-  return { data, info, cacheHit: false }
+  if (!inflight || inflight.key !== key) {
+    inflight?.controller.abort()
+    const controller = new AbortController()
+    const promise = fetchBuildings(bbox, controller.signal)
+    const current = { key, controller, promise }
+    inflight = current
+    const settle = () => {
+      if (inflight === current) inflight = null
+    }
+    promise.then(settle, settle)
+  }
+
+  const request = inflight
+  try {
+    const { data, info } = await request.promise
+    lastFailure = null
+    cache.push({ bbox, data, info })
+    if (cache.length > MAX_CACHE_ENTRIES) cache.shift()
+    return { data, info, cacheHit: false }
+  } catch (err) {
+    if (!isAbort(err)) {
+      lastFailure = { key, at: Date.now(), error: err instanceof Error ? err : new Error('OSM request failed') }
+    }
+    throw err
+  }
 }
 
 /**
- * Tries every mirror in parallel (first good answer wins, the rest are aborted), so a
- * hung mirror cannot block the load. A failed round is retried once after a short backoff.
+ * Asks the mirrors one after another. The next mirror starts when the previous one fails, or
+ * after HEDGE_DELAY_MS if it is merely slow; the first good answer wins and the rest are aborted.
  */
-async function fetchBuildings(bbox: ViewBBox): Promise<LoadResult> {
+async function fetchBuildings(bbox: ViewBBox, signal: AbortSignal): Promise<LoadResult> {
   const b = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`
   const query =
-    `[out:json][timeout:10];(` +
+    `[out:json][timeout:${SERVER_TIMEOUT_S}];(` +
     `way["building"](${b});` +
     `way["building:part"](${b});` +
     `relation["building"]["type"="multipolygon"](${b});` +
     `);out geom qt;`
   const centre: Position = [(bbox.west + bbox.east) / 2, (bbox.south + bbox.north) / 2]
-  let lastError: unknown = null
 
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    if (attempt > 0) await sleep(RETRY_DELAY_MS * attempt)
-    try {
-      const json = await fetchFromAnyMirror(query)
-      return toFeatureCollection(json, centre)
-    } catch (err) {
-      lastError = err
-    }
-  }
-
-  if (lastError instanceof AggregateError) {
-    throw new Error(`All OSM mirrors failed (${lastError.errors.length})`)
-  }
-  throw lastError instanceof Error ? lastError : new Error('OSM context request failed')
+  const json = await fetchFromMirrors(query, signal)
+  return toFeatureCollection(json, centre)
 }
 
-async function fetchFromAnyMirror(query: string): Promise<OverpassResponse> {
-  const controllers = ENDPOINTS.map(() => new AbortController())
-  const requests = ENDPOINTS.map(async (endpoint, index) => {
-    const timer = setTimeout(() => controllers[index].abort(), REQUEST_TIMEOUT_MS)
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        body: new URLSearchParams({ data: query }),
-        signal: controllers[index].signal,
-      })
-      if (!res.ok) throw new Error(`${endpoint} returned ${res.status}`)
-      const text = await res.text()
-      if (!text.trimStart().startsWith('{')) {
-        throw new Error(`${endpoint} did not return JSON`)
-      }
-      return JSON.parse(text) as OverpassResponse
-    } finally {
-      clearTimeout(timer)
+function fetchFromMirrors(query: string, outer: AbortSignal): Promise<OverpassResponse> {
+  return new Promise((resolve, reject) => {
+    if (outer.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
     }
+    const controllers: AbortController[] = []
+    const errors: unknown[] = []
+    let started = 0
+    let failed = 0
+    let done = false
+    let hedgeTimer: ReturnType<typeof setTimeout> | undefined
+
+    const finish = (action: () => void) => {
+      if (done) return
+      done = true
+      clearTimeout(hedgeTimer)
+      outer.removeEventListener('abort', onOuterAbort)
+      for (const controller of controllers) controller.abort()
+      action()
+    }
+    const onOuterAbort = () => finish(() => reject(new DOMException('Aborted', 'AbortError')))
+    outer.addEventListener('abort', onOuterAbort)
+
+    const startNext = () => {
+      if (done || started >= ENDPOINTS.length) return
+      const endpoint = ENDPOINTS[started++]
+      const controller = new AbortController()
+      controllers.push(controller)
+      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+      clearTimeout(hedgeTimer)
+      if (started < ENDPOINTS.length) hedgeTimer = setTimeout(startNext, HEDGE_DELAY_MS)
+
+      requestMirror(endpoint, query, controller.signal)
+        .then((json) => finish(() => resolve(json)))
+        .catch((err) => {
+          errors.push(err)
+          failed += 1
+          if (failed >= ENDPOINTS.length) {
+            finish(() => reject(new Error(`All OSM mirrors failed (${failed})`)))
+          } else {
+            startNext()
+          }
+        })
+        .finally(() => clearTimeout(timer))
+    }
+
+    startNext()
   })
-  try {
-    return await Promise.any(requests)
-  } finally {
-    for (const controller of controllers) controller.abort()
-  }
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+async function requestMirror(endpoint: string, query: string, signal: AbortSignal): Promise<OverpassResponse> {
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    body: new URLSearchParams({ data: query }),
+    signal,
+  })
+  if (!res.ok) throw new Error(`${endpoint} returned ${res.status}`)
+  const text = await res.text()
+  if (!text.trimStart().startsWith('{')) throw new Error(`${endpoint} did not return JSON`)
+  return JSON.parse(text) as OverpassResponse
 }
 
 type OverpassNode = { lat: number; lon: number }

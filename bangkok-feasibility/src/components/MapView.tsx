@@ -18,6 +18,7 @@ import {
   ringEdgeCount,
 } from '../geo/plotMetrics'
 import {
+  abortOsmLoad,
   centerInsideCache,
   clearOsmCache,
   emptyBuildings,
@@ -213,8 +214,24 @@ export function MapView({
 
     drawRef.current = draw
 
+    // Silences "image could not be loaded" warnings for basemap icons that are not in the
+    // sprite sheet (lift_gate, atm, ...) by supplying a 1x1 transparent image.
+    // (In this MapLibre version a `styleimagemissing` listener fires too late to supply the
+    // image; the missing-image resolver is the supported hook.)
+    map.setMissingStyleImageResolver((id: string) => {
+      if (!map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) })
+    })
+
     let contextRequest = 0
+    let contextTimer: number | undefined
+    /** Panning and zooming fire many moveend events; only the last one, 800 ms later, loads. */
+    const CONTEXT_DEBOUNCE_MS = 800
+    const scheduleContext = () => {
+      window.clearTimeout(contextTimer)
+      contextTimer = window.setTimeout(refreshContext, CONTEXT_DEBOUNCE_MS)
+    }
     const refreshContext = () => {
+      window.clearTimeout(contextTimer)
       const center = map.getCenter()
       if (centerInsideCache(center.lng, center.lat)) return
       const bounds = map.getBounds()
@@ -459,13 +476,15 @@ export function MapView({
     }
 
     map.on('click', onMapClick)
-    map.on('moveend', refreshContext)
+    map.on('moveend', scheduleContext)
 
     return () => {
       contextRequest += 1
+      window.clearTimeout(contextTimer)
+      abortOsmLoad()
       map.off('click', onMapClick)
       map.off('load', onStyleReady)
-      map.off('moveend', refreshContext)
+      map.off('moveend', scheduleContext)
       try {
         draw.stop()
       } catch {
