@@ -1,6 +1,14 @@
-import type { Feature, FeatureCollection, Polygon, Position } from 'geojson'
+import type { Feature, FeatureCollection, GeoJsonProperties, LineString, Polygon, Position } from 'geojson'
 import { booleanIntersects } from '@turf/boolean-intersects'
-import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon'
+import {
+  dropShellsWithParts,
+  overpassToBuildings,
+  ringBox,
+  withRenderProps,
+  type BuildingProps,
+  type OsmTags,
+  type OverpassResponse,
+} from './osmGeometry'
 
 export type ViewBBox = {
   west: number
@@ -9,83 +17,185 @@ export type ViewBBox = {
   north: number
 }
 
-/** How much of the area's building data is on the map. */
+/** Where the building data on the map came from, and how much of it is shown. */
 export type OsmLoadInfo = {
   loaded: number
   total: number
   truncated: boolean
+  /** `static` = the extract in public/data; `live` = the Overpass fallback. */
+  source: 'static' | 'live'
+  /** Buildings whose height is estimated (levels x 3 m, otherwise 10 m). */
+  estimated: number
 }
 
-type CacheEntry = {
-  bbox: ViewBBox
-  data: FeatureCollection<Polygon>
-  info: OsmLoadInfo
-}
+type Buildings = FeatureCollection<Polygon, BuildingProps>
+type LoadResult = { data: Buildings; info: OsmLoadInfo }
+
+type CacheEntry = { bbox: ViewBBox } & LoadResult
+
+export const STATIC_BUILDINGS_URL = '/data/osm-onnut-buildings.geojson'
+export const STATIC_ROADS_URL = '/data/osm-onnut-roads.geojson'
 
 /**
- * CORS-friendly Overpass endpoints, tried in order. overpass.openstreetmap.fr is left out on
- * purpose: it sends no CORS headers, so browsers on localhost cannot read its answers.
+ * The only live fallback. overpass.openstreetmap.fr is not used (no CORS headers) and neither
+ * is any other mirror: one request, no retries, so a rate-limited server is not hammered.
  */
-const ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  // Third fallback: slower, but answers when the two above are overloaded or their database
-  // is down (both happened while testing). Browser fetch from localhost works (CORS open).
-  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-]
-
-const PAD_DEG = 0.0015
-const MAX_FEATURES = 500
-/** Server-side limit sent in the query header; keeps slow queries from turning into 502s. */
+const LIVE_ENDPOINT = 'https://overpass-api.de/api/interpreter'
 const SERVER_TIMEOUT_S = 15
-/** Client-side limit per mirror. Slow mirrors still stream a large answer after the server limit. */
-const REQUEST_TIMEOUT_MS = 30_000
-/** If the first mirror has not answered after this long, the next one is started as well. */
-const HEDGE_DELAY_MS = 4_000
-/** After every mirror failed, repeat requests inside this window reuse the failure. */
-const FAILURE_COOLDOWN_MS = 8_000
+const REQUEST_TIMEOUT_MS = 20_000
+/** After a failed live request, map moves reuse the failure for this long (Retry clears it). */
+const FAILURE_COOLDOWN_MS = 30_000
+const PAD_DEG = 0.0015
+/**
+ * A pitched map view reports a very wide bounding box (it includes the horizon). The live
+ * query is limited to this half-span around the view centre, about 440 m each way.
+ */
+const MAX_HALF_SPAN_DEG = 0.004
+/** The live fallback keeps only the nearest buildings; the static extract keeps all of them. */
+const MAX_LIVE_FEATURES = 500
 const MAX_CACHE_ENTRIES = 6
 
-type LoadResult = { data: FeatureCollection<Polygon>; info: OsmLoadInfo }
+// --- state -----------------------------------------------------------------
 
-/** Session cache: the most recent areas, newest last. */
-const cache: CacheEntry[] = []
-/** Only one network request is ever in flight; a different area aborts it. */
+let staticResult: LoadResult | null = null
+let staticPromise: Promise<LoadResult> | null = null
+let staticFailed = false
+
+const liveCache: CacheEntry[] = []
 let inflight: { key: string; controller: AbortController; promise: Promise<LoadResult> } | null = null
-let lastFailure: { key: string; at: number; error: Error } | null = null
+let lastFailure: { at: number; error: Error } | null = null
 
-const empty: FeatureCollection<Polygon> = { type: 'FeatureCollection', features: [] }
+const empty: FeatureCollection<Polygon, BuildingProps> = { type: 'FeatureCollection', features: [] }
 
-function findCovering(lng: number, lat: number): CacheEntry | null {
-  for (let i = cache.length - 1; i >= 0; i--) {
-    const { west, south, east, north } = cache[i].bbox
-    if (lng >= west && lng <= east && lat >= south && lat <= north) return cache[i]
-  }
-  return null
+// --- public API --------------------------------------------------------------
+
+export function emptyBuildings(): FeatureCollection<Polygon, BuildingProps> {
+  return empty
 }
 
+/** True when the data for this map centre is already in memory and no request is needed. */
 export function centerInsideCache(lng: number, lat: number): boolean {
+  if (staticResult) return true
   return findCovering(lng, lat) !== null
 }
 
-/** Forget every cached area (and the last failure) so the next load asks the servers again. */
+/** Forget everything (including a failed static load) so the next load starts from scratch. */
 export function clearOsmCache(): void {
-  cache.length = 0
+  staticResult = null
+  staticPromise = null
+  staticFailed = false
+  liveCache.length = 0
   lastFailure = null
 }
 
-/** Cancels the request that is currently in flight, if any. */
+/** Cancels the live request that is currently in flight, if any. */
 export function abortOsmLoad(): void {
   inflight?.controller.abort()
   inflight = null
 }
 
 /**
- * A pitched map view reports a very wide bounding box (it includes the horizon). Querying all
- * of it is slow and mostly invisible, so the request is limited to this half-span around the
- * view centre, about 440 m each way.
+ * OSM building footprints for the current map view.
+ *
+ * 1. The static extract (`/data/osm-onnut-buildings.geojson`) is tried first and covers the
+ *    whole study area, so panning never triggers a request.
+ * 2. Only if that file cannot be loaded, a single live Overpass request is made. It is cached,
+ *    deduplicated, aborted by a newer area, and not repeated for a while after it fails.
  */
-const MAX_HALF_SPAN_DEG = 0.004
+export async function loadOsmBuildings(view: ViewBBox): Promise<{
+  data: Buildings
+  info: OsmLoadInfo
+  cacheHit: boolean
+}> {
+  if (staticResult) return { ...staticResult, cacheHit: true }
+
+  if (!staticFailed) {
+    const fresh = !staticPromise
+    try {
+      const result = await loadStaticBuildings()
+      return { ...result, cacheHit: !fresh }
+    } catch {
+      staticFailed = true
+    }
+  }
+
+  return loadLiveBuildings(view)
+}
+
+/** Road centre lines (highway, width, lanes) from the static extract. */
+export async function loadOsmRoads(): Promise<FeatureCollection<LineString, OsmTags>> {
+  const res = await fetch(STATIC_ROADS_URL)
+  if (!res.ok) throw new Error(`Road extract returned ${res.status}`)
+  const json = (await res.json()) as FeatureCollection<LineString, OsmTags>
+  if (json.type !== 'FeatureCollection' || !Array.isArray(json.features)) {
+    throw new Error('Road extract is not a FeatureCollection')
+  }
+  return json
+}
+
+export function excludeBuildingsInsidePlot<P extends GeoJsonProperties>(
+  buildings: FeatureCollection<Polygon, P>,
+  plot: Polygon | null,
+): FeatureCollection<Polygon, P> {
+  if (!plot) return buildings
+  const [pWest, pSouth, pEast, pNorth] = ringBox(plot.coordinates[0] ?? [])
+  return {
+    type: 'FeatureCollection',
+    features: buildings.features.filter((building) => {
+      // Cheap box test first; the exact test only runs for buildings near the plot.
+      const [west, south, east, north] = buildingBox(building)
+      if (west > pEast || east < pWest || south > pNorth || north < pSouth) return true
+      return !booleanIntersects(building, plot)
+    }),
+  }
+}
+
+// --- static extract ----------------------------------------------------------
+
+function summarise(features: Feature<Polygon, BuildingProps>[], source: OsmLoadInfo['source'], total: number): LoadResult {
+  return {
+    data: { type: 'FeatureCollection', features },
+    info: {
+      loaded: features.length,
+      total,
+      truncated: total > features.length,
+      source,
+      estimated: features.filter((f) => f.properties.estimated).length,
+    },
+  }
+}
+
+function loadStaticBuildings(): Promise<LoadResult> {
+  if (!staticPromise) {
+    staticPromise = (async () => {
+      const res = await fetch(STATIC_BUILDINGS_URL)
+      if (!res.ok) throw new Error(`Building extract returned ${res.status}`)
+      const json = (await res.json()) as FeatureCollection<Polygon, OsmTags>
+      if (json.type !== 'FeatureCollection' || !Array.isArray(json.features) || json.features.length === 0) {
+        throw new Error('Building extract is empty or not a FeatureCollection')
+      }
+      const features = dropShellsWithParts(json.features.map(withRenderProps))
+      const result = summarise(features, 'static', features.length)
+      staticResult = result
+      return result
+    })()
+    // A failed attempt must not be remembered as the answer.
+    staticPromise.catch(() => {
+      staticPromise = null
+    })
+  }
+  return staticPromise
+}
+
+// --- live Overpass fallback ----------------------------------------------------
+
+function findCovering(lng: number, lat: number): CacheEntry | null {
+  for (let i = liveCache.length - 1; i >= 0; i--) {
+    const { west, south, east, north } = liveCache[i].bbox
+    if (lng >= west && lng <= east && lat >= south && lat <= north) return liveCache[i]
+  }
+  return null
+}
 
 function expand(view: ViewBBox): ViewBBox {
   const centerLng = (view.west + view.east) / 2
@@ -109,63 +219,41 @@ function isAbort(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError'
 }
 
-/**
- * OSM building footprints for the current map view.
- *
- * - Answers from the session cache while the view centre stays inside a cached area.
- * - Joins an identical request that is already in flight (deduplication).
- * - Aborts an in-flight request for a different area before starting the new one.
- * - Backs off after a total failure so a rate-limited (429) server is not hammered.
- */
-export async function loadOsmBuildings(view: ViewBBox): Promise<{
-  data: FeatureCollection<Polygon>
-  info: OsmLoadInfo
-  cacheHit: boolean
-}> {
-  const centerLng = (view.west + view.east) / 2
-  const centerLat = (view.south + view.north) / 2
-  const hit = findCovering(centerLng, centerLat)
+async function loadLiveBuildings(view: ViewBBox): Promise<{ data: Buildings; info: OsmLoadInfo; cacheHit: boolean }> {
+  const hit = findCovering((view.west + view.east) / 2, (view.south + view.north) / 2)
   if (hit) return { data: hit.data, info: hit.info, cacheHit: true }
+
+  if (lastFailure && Date.now() - lastFailure.at < FAILURE_COOLDOWN_MS) throw lastFailure.error
 
   const bbox = expand(view)
   const key = cacheKey(bbox)
-
-  if (lastFailure && Date.now() - lastFailure.at < FAILURE_COOLDOWN_MS) {
-    throw lastFailure.error
-  }
-
   if (!inflight || inflight.key !== key) {
     inflight?.controller.abort()
     const controller = new AbortController()
-    const promise = fetchBuildings(bbox, controller.signal)
-    const current = { key, controller, promise }
+    const current = { key, controller, promise: fetchLive(bbox, controller.signal) }
     inflight = current
     const settle = () => {
       if (inflight === current) inflight = null
     }
-    promise.then(settle, settle)
+    current.promise.then(settle, settle)
   }
 
   const request = inflight
   try {
-    const { data, info } = await request.promise
+    const result = await request.promise
     lastFailure = null
-    cache.push({ bbox, data, info })
-    if (cache.length > MAX_CACHE_ENTRIES) cache.shift()
-    return { data, info, cacheHit: false }
+    liveCache.push({ bbox, ...result })
+    if (liveCache.length > MAX_CACHE_ENTRIES) liveCache.shift()
+    return { ...result, cacheHit: false }
   } catch (err) {
     if (!isAbort(err)) {
-      lastFailure = { key, at: Date.now(), error: err instanceof Error ? err : new Error('OSM request failed') }
+      lastFailure = { at: Date.now(), error: err instanceof Error ? err : new Error('OSM request failed') }
     }
     throw err
   }
 }
 
-/**
- * Asks the mirrors one after another. The next mirror starts when the previous one fails, or
- * after HEDGE_DELAY_MS if it is merely slow; the first good answer wins and the rest are aborted.
- */
-async function fetchBuildings(bbox: ViewBBox, signal: AbortSignal): Promise<LoadResult> {
+async function fetchLive(bbox: ViewBBox, outer: AbortSignal): Promise<LoadResult> {
   const b = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`
   const query =
     `[out:json][timeout:${SERVER_TIMEOUT_S}];(` +
@@ -173,264 +261,54 @@ async function fetchBuildings(bbox: ViewBBox, signal: AbortSignal): Promise<Load
     `way["building:part"](${b});` +
     `relation["building"]["type"="multipolygon"](${b});` +
     `);out geom qt;`
-  const centre: Position = [(bbox.west + bbox.east) / 2, (bbox.south + bbox.north) / 2]
 
-  const json = await fetchFromMirrors(query, signal)
-  return toFeatureCollection(json, centre)
-}
-
-function fetchFromMirrors(query: string, outer: AbortSignal): Promise<OverpassResponse> {
-  return new Promise((resolve, reject) => {
-    if (outer.aborted) {
-      reject(new DOMException('Aborted', 'AbortError'))
-      return
-    }
-    const controllers: AbortController[] = []
-    const errors: unknown[] = []
-    let started = 0
-    let failed = 0
-    let done = false
-    let hedgeTimer: ReturnType<typeof setTimeout> | undefined
-
-    const finish = (action: () => void) => {
-      if (done) return
-      done = true
-      clearTimeout(hedgeTimer)
-      outer.removeEventListener('abort', onOuterAbort)
-      for (const controller of controllers) controller.abort()
-      action()
-    }
-    const onOuterAbort = () => finish(() => reject(new DOMException('Aborted', 'AbortError')))
-    outer.addEventListener('abort', onOuterAbort)
-
-    const startNext = () => {
-      if (done || started >= ENDPOINTS.length) return
-      const endpoint = ENDPOINTS[started++]
-      const controller = new AbortController()
-      controllers.push(controller)
-      const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
-      clearTimeout(hedgeTimer)
-      if (started < ENDPOINTS.length) hedgeTimer = setTimeout(startNext, HEDGE_DELAY_MS)
-
-      requestMirror(endpoint, query, controller.signal)
-        .then((json) => finish(() => resolve(json)))
-        .catch((err) => {
-          errors.push(err)
-          failed += 1
-          if (failed >= ENDPOINTS.length) {
-            finish(() => reject(new Error(`All OSM mirrors failed (${failed})`)))
-          } else {
-            startNext()
-          }
-        })
-        .finally(() => clearTimeout(timer))
-    }
-
-    startNext()
-  })
-}
-
-async function requestMirror(endpoint: string, query: string, signal: AbortSignal): Promise<OverpassResponse> {
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    body: new URLSearchParams({ data: query }),
-    signal,
-  })
-  if (!res.ok) throw new Error(`${endpoint} returned ${res.status}`)
-  const text = await res.text()
-  if (!text.trimStart().startsWith('{')) throw new Error(`${endpoint} did not return JSON`)
-  return JSON.parse(text) as OverpassResponse
-}
-
-type OverpassNode = { lat: number; lon: number }
-
-type OverpassElement = {
-  type?: string
-  tags?: Record<string, string>
-  geometry?: OverpassNode[]
-  members?: Array<{ type?: string; role?: string; geometry?: OverpassNode[] }>
-}
-
-type OverpassResponse = { elements?: OverpassElement[] }
-
-type RawBuilding = {
-  ring: Position[]
-  tags: Record<string, string> | undefined
-  isPart: boolean
-}
-
-function closeRing(ring: Position[]): Position[] | null {
-  if (ring.length < 3) return null
-  const first = ring[0]
-  const last = ring[ring.length - 1]
-  const closed = first[0] === last[0] && first[1] === last[1] ? ring : [...ring, [first[0], first[1]]]
-  return closed.length >= 4 ? closed : null
-}
-
-/** Joins the open outer-way segments of a multipolygon relation into closed rings. */
-function stitchRings(segments: Position[][]): Position[][] {
-  const key = (p: Position) => `${p[0]},${p[1]}`
-  const remaining = segments.filter((segment) => segment.length >= 2).map((segment) => [...segment])
-  const rings: Position[][] = []
-
-  while (remaining.length) {
-    const current = remaining.shift() as Position[]
-    let progressed = true
-    while (key(current[0]) !== key(current[current.length - 1]) && progressed) {
-      progressed = false
-      const end = key(current[current.length - 1])
-      for (let i = 0; i < remaining.length; i++) {
-        const segment = remaining[i]
-        if (key(segment[0]) === end) {
-          current.push(...segment.slice(1))
-        } else if (key(segment[segment.length - 1]) === end) {
-          current.push(...[...segment].reverse().slice(1))
-        } else {
-          continue
-        }
-        remaining.splice(i, 1)
-        progressed = true
-        break
-      }
-    }
-    if (key(current[0]) === key(current[current.length - 1])) {
-      const ring = closeRing(current)
-      if (ring) rings.push(ring)
-    }
-  }
-  return rings
-}
-
-function toRaw(json: OverpassResponse): RawBuilding[] {
-  const out: RawBuilding[] = []
-  for (const element of json.elements ?? []) {
-    const isPart = element.tags?.['building:part'] != null && element.tags?.building == null
-    if (element.type === 'way' && element.geometry) {
-      const ring = closeRing(element.geometry.map((node) => [node.lon, node.lat]))
-      if (ring) out.push({ ring, tags: element.tags, isPart })
-    } else if (element.type === 'relation' && element.members) {
-      // Outer rings only; courtyards (inner rings) are not cut out of the extrusion.
-      const outers = element.members
-        .filter((member) => member.role === 'outer' && member.geometry)
-        .map((member) => (member.geometry as OverpassNode[]).map((node) => [node.lon, node.lat]))
-      for (const ring of stitchRings(outers)) out.push({ ring, tags: element.tags, isPart })
-    }
-  }
-  return out
-}
-
-function ringBox(ring: Position[]): [number, number, number, number] {
-  let west = Infinity
-  let south = Infinity
-  let east = -Infinity
-  let north = -Infinity
-  for (const [x, y] of ring) {
-    if (x < west) west = x
-    if (x > east) east = x
-    if (y < south) south = y
-    if (y > north) north = y
-  }
-  return [west, south, east, north]
-}
-
-function toFeatureCollection(json: OverpassResponse, centre: Position): LoadResult {
-  const raw = toRaw(json)
-  const parts = raw.filter((item) => item.isPart)
-  const shells = raw.filter((item) => !item.isPart)
-
-  // A building that is made of building:part pieces is drawn from its parts only,
-  // otherwise the shell and its parts would overlap in the same space.
-  const partPoints = parts.map((part) => ({ point: part.ring[0], part }))
-  const shellsKept = shells.filter((shell) => {
-    const [west, south, east, north] = ringBox(shell.ring)
-    const polygon: Polygon = { type: 'Polygon', coordinates: [shell.ring] }
-    return !partPoints.some(({ point }) => {
-      if (point[0] < west || point[0] > east || point[1] < south || point[1] > north) return false
-      return booleanPointInPolygon(point, polygon)
+  // One request, one timeout. Aborting the outer signal (newer area) cancels it too.
+  const controller = new AbortController()
+  const onOuterAbort = () => controller.abort()
+  outer.addEventListener('abort', onOuterAbort)
+  if (outer.aborted) controller.abort()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  try {
+    const res = await fetch(LIVE_ENDPOINT, {
+      method: 'POST',
+      body: new URLSearchParams({ data: query }),
+      signal: controller.signal,
     })
-  })
+    if (!res.ok) throw new Error(`Overpass returned ${res.status}`)
+    const text = await res.text()
+    if (!text.trimStart().startsWith('{')) throw new Error('Overpass did not return JSON')
+    const json = JSON.parse(text) as OverpassResponse & { error?: string }
+    // Rate-limited or banned clients get HTTP 200 with {"error": "..."} instead of data.
+    if (json.error) throw new Error(`Overpass refused the request: ${json.error.slice(0, 80)}`)
+    return liveToResult(json, bbox)
+  } catch (err) {
+    if (outer.aborted) throw new DOMException('Aborted', 'AbortError')
+    throw err
+  } finally {
+    clearTimeout(timer)
+    outer.removeEventListener('abort', onOuterAbort)
+  }
+}
 
-  const features: Feature<Polygon>[] = [...shellsKept, ...parts].map((item) => {
-    const height = buildingHeightM(item.tags)
-    const minHeight = Math.min(minHeightM(item.tags), Math.max(0, height.value - 0.5))
-    return {
-      type: 'Feature',
-      properties: {
-        height: height.value,
-        minHeight,
-        estimated: height.estimated,
-        heightSource: height.source,
-        part: item.isPart,
-      },
-      geometry: { type: 'Polygon', coordinates: [item.ring] },
-    }
-  })
-
-  // When there are too many, keep the buildings nearest the view centre.
-  const total = features.length
+function liveToResult(json: OverpassResponse, bbox: ViewBBox): LoadResult {
+  const centre: Position = [(bbox.west + bbox.east) / 2, (bbox.south + bbox.north) / 2]
+  const all = dropShellsWithParts(overpassToBuildings(json).map(withRenderProps))
   const distance = (feature: Feature<Polygon>) => {
     const [west, south, east, north] = ringBox(feature.geometry.coordinates[0])
     return Math.hypot((west + east) / 2 - centre[0], (south + north) / 2 - centre[1])
   }
   const kept =
-    total > MAX_FEATURES
-      ? features
+    all.length > MAX_LIVE_FEATURES
+      ? all
           .map((feature) => ({ feature, d: distance(feature) }))
           .sort((a, b) => a.d - b.d)
-          .slice(0, MAX_FEATURES)
+          .slice(0, MAX_LIVE_FEATURES)
           .map((entry) => entry.feature)
-      : features
-
-  return {
-    data: { type: 'FeatureCollection', features: kept },
-    info: { loaded: kept.length, total, truncated: total > kept.length },
-  }
+      : all
+  return summarise(kept, 'live', all.length)
 }
 
-function buildingHeightM(tags: Record<string, string> | undefined): {
-  value: number
-  estimated: boolean
-  source: 'height' | 'levels' | 'default'
-} {
-  const rawHeight = Number.parseFloat(tags?.height ?? '')
-  if (Number.isFinite(rawHeight) && rawHeight > 0) {
-    return { value: Math.min(rawHeight, 400), estimated: false, source: 'height' }
-  }
-  const levels = Number.parseFloat(tags?.['building:levels'] ?? '')
-  if (Number.isFinite(levels) && levels > 0) {
-    return { value: Math.min(levels * 3, 400), estimated: true, source: 'levels' }
-  }
-  return { value: 10, estimated: true, source: 'default' }
-}
-
-function minHeightM(tags: Record<string, string> | undefined): number {
-  const raw = Number.parseFloat(tags?.min_height ?? '')
-  if (Number.isFinite(raw) && raw > 0) return raw
-  const levels = Number.parseFloat(tags?.['building:min_level'] ?? '')
-  if (Number.isFinite(levels) && levels > 0) return levels * 3
-  return 0
-}
-
-export function emptyBuildings(): FeatureCollection<Polygon> {
-  return empty
-}
-
-export function excludeBuildingsInsidePlot(
-  buildings: FeatureCollection<Polygon>,
-  plot: Polygon | null,
-): FeatureCollection<Polygon> {
-  if (!plot) return buildings
-  const [pWest, pSouth, pEast, pNorth] = ringBox(plot.coordinates[0] ?? [])
-  return {
-    type: 'FeatureCollection',
-    features: buildings.features.filter((building) => {
-      // Cheap box test first; the exact test only runs for buildings near the plot.
-      const [west, south, east, north] = buildingBox(building)
-      if (west > pEast || east < pWest || south > pNorth || north < pSouth) return true
-      return !booleanIntersects(building, plot)
-    }),
-  }
-}
+// --- helpers -------------------------------------------------------------------
 
 const boxCache = new WeakMap<Feature<Polygon>, [number, number, number, number]>()
 

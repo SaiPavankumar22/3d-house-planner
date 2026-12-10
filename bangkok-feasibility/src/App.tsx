@@ -299,11 +299,21 @@ function App() {
             ) : null}
             {contextStatus === 'ready' ? (
               <p className="map-hint context">
-                {contextInfo?.truncated
-                  ? t(language, 'contextCapped')
-                      .replace('{loaded}', String(contextInfo.loaded))
-                      .replace('{total}', String(contextInfo.total))
-                  : t(language, 'contextReady')}
+                {[
+                  t(language, 'osmAttribution'),
+                  contextInfo
+                    ? t(language, 'contextEstimated')
+                        .replace('{estimated}', String(contextInfo.estimated))
+                        .replace('{loaded}', String(contextInfo.loaded))
+                    : null,
+                  contextInfo?.truncated
+                    ? t(language, 'contextNearest')
+                        .replace('{loaded}', String(contextInfo.loaded))
+                        .replace('{total}', String(contextInfo.total))
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
               </p>
             ) : null}
           </div>
