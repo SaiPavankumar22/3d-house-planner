@@ -53,7 +53,6 @@ const copy = {
     drawToCompute: 'Draw a plot inside Y5 to compute setbacks, FAR, height, and open space.',
     outsideNoEnvelope: 'Outside the study area — envelope is not computed.',
     frontInset: 'Front inset = zone front setback + half the road reserve',
-    buildingNotListed: 'This building type is not listed for the zone.',
     noFootprint: 'Setbacks leave no buildable footprint. Widen the plot or reduce road width.',
     footprint: 'Footprint',
     heightCap: 'Height cap',
@@ -102,6 +101,18 @@ const copy = {
     checkRoad: 'Road reserve',
     checkEnvelopeGfa: 'Envelope GFA',
     failingRules: 'Failing rules',
+    noFails: 'No fails',
+    notVerified: 'not verified',
+    useCondoConditions:
+      'Condo is permitted in ย.5 with conditions. The conditions are not transcribed, so no legal PASS is given.',
+    useNotTranscribed:
+      'Use rules for this building type are not transcribed, so no legal PASS is given.',
+    boundarySplit:
+      'Check zone for this plot: it overlaps more than one zone area, or part of it is outside the loaded zoning data.',
+    boundaryNear:
+      'Check zone for this plot: it is about {m} m from the edge of the loaded zone polygon.',
+    boundaryClear:
+      'No zone boundary within {m} m in the loaded zoning data. The ย.6-30 block on On Nut Road by Khlong Phra Khanong is not in the loaded data, so confirm the sub-zone on BMA map 1034.pdf.',
   },
   th: {
     english: 'English',
@@ -154,7 +165,6 @@ const copy = {
     drawToCompute: 'วาดแปลงภายใน ย.5 เพื่อคำนวณระยะร่น FAR ความสูง และที่ว่าง',
     outsideNoEnvelope: 'อยู่นอกพื้นที่ศึกษา — ยังไม่คำนวณขอบเขตการก่อสร้าง',
     frontInset: 'ระยะร่นด้านหน้า = ระยะร่นตามเขต + ครึ่งหนึ่งของเขตทาง',
-    buildingNotListed: 'ไม่พบอาคารประเภทนี้ในรายการใช้ประโยชน์ของเขต',
     noFootprint: 'ไม่เหลือพื้นที่ก่อสร้างหลังหักระยะร่น โปรดขยายแปลงหรือลดความกว้างเขตทาง',
     footprint: 'พื้นที่อาคาร',
     heightCap: 'ความสูงสูงสุด',
@@ -202,6 +212,18 @@ const copy = {
     checkRoad: 'เขตทาง',
     checkEnvelopeGfa: 'พื้นที่อาคารรวมในขอบเขต',
     failingRules: 'ข้อกำหนดที่ไม่ผ่าน',
+    noFails: 'ไม่มีรายการไม่ผ่าน',
+    notVerified: 'ยังไม่ตรวจสอบ',
+    useCondoConditions:
+      'อาคารชุดอนุญาตใน ย.5 โดยมีเงื่อนไข แต่ยังไม่ได้ถอดความเงื่อนไข จึงไม่แสดงผลผ่านตามกฎหมาย',
+    useNotTranscribed:
+      'ยังไม่ได้ถอดความข้อกำหนดการใช้ประโยชน์ของอาคารประเภทนี้ จึงไม่แสดงผลผ่านตามกฎหมาย',
+    boundarySplit:
+      'ตรวจสอบโซนของแปลงนี้: แปลงทับซ้อนมากกว่าหนึ่งโซน หรือบางส่วนอยู่นอกข้อมูลผังที่โหลดไว้',
+    boundaryNear:
+      'ตรวจสอบโซนของแปลงนี้: อยู่ห่างจากขอบรูปแปลงโซนที่โหลดไว้ประมาณ {m} ม.',
+    boundaryClear:
+      'ไม่มีขอบเขตโซนภายใน {m} ม. ในข้อมูลผังที่โหลดไว้ บล็อก ย.6-30 บนถนนอ่อนนุชริมคลองพระโขนงไม่อยู่ในข้อมูลที่โหลด โปรดยืนยันโซนย่อยจากแผนที่ BMA map 1034.pdf',
   },
 } as const
 

@@ -2,7 +2,9 @@ import { area } from '@turf/turf'
 import type { Polygon } from 'geojson'
 import { footprintAfterSetbacks } from '../src/engine/setbacks.ts'
 import { runFeasibility } from '../src/engine/runFeasibility.ts'
+import { lookupZoneFromPlot } from '../src/engine/zoneLookup.ts'
 import type { ZoneRules } from '../src/types/rules.ts'
+import type { LupFeatureCollection } from '../src/types/zone.ts'
 
 function assert(cond: unknown, message: string): void {
   if (!cond) throw new Error(message)
@@ -102,6 +104,72 @@ const road8 = slab.checklist.find((row) => row.id === 'road')
 const road20 = b.designs[0].checklist.find((row) => row.id === 'road')
 assert(road8?.pass === false && road8.status === 'not-applicable', '8 m road is not a high-rise check')
 assert(road20?.pass === false && road20.status === 'not-applicable', '20 m road is not a high-rise check')
+
+// Regression: reported / not-transcribed / not-applicable rows are never PASS or FAIL.
+for (const design of a.designs) {
+  for (const row of design.checklist) {
+    if (row.status === 'reported' || row.status === 'not-transcribed' || row.status === 'not-applicable') {
+      assert(row.pass === false, `${row.id} must never be pass while ${row.status}`)
+    }
+  }
+  assert(design.checklist.find((row) => row.id === 'use')?.status === 'not-transcribed', 'use is never a legal pass')
+}
+
+// Regression: zone boundary logic uses only the loaded zoning data.
+const lup: LupFeatureCollection = {
+  type: 'FeatureCollection',
+  features: [
+    {
+      type: 'Feature',
+      properties: { zoneCode: 'Y5', zoneLabelTh: 'ย.5' },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [100.602, 13.702],
+            [100.615, 13.702],
+            [100.615, 13.714],
+            [100.602, 13.714],
+            [100.602, 13.702],
+          ],
+        ],
+      },
+    },
+  ],
+}
+const centre = lookupZoneFromPlot(plot, lup)
+assert(centre.status === 'inside' && centre.boundary != null, 'centre plot matches Y5 with a boundary check')
+assert(centre.boundary!.splitPlot === false, 'plot inside one zone is not a split plot')
+assert(centre.boundary!.nearBoundary === false, 'plot far from the zone edge is not flagged')
+const nearEdge: Polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [100.6146, 13.705],
+      [100.6150, 13.705],
+      [100.6150, 13.70525],
+      [100.6146, 13.70525],
+      [100.6146, 13.705],
+    ],
+  ],
+}
+const nearResult = lookupZoneFromPlot(nearEdge, lup)
+assert(nearResult.boundary?.nearBoundary === true, 'plot at the zone edge is flagged as near the boundary')
+const straddle: Polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [100.6146, 13.705],
+      [100.6152, 13.705],
+      [100.6152, 13.70525],
+      [100.6146, 13.70525],
+      [100.6146, 13.705],
+    ],
+  ],
+}
+const straddleResult = lookupZoneFromPlot(straddle, lup)
+assert(straddleResult.boundary?.splitPlot === true, 'plot partly outside the loaded zones is a split plot')
+
 console.log(
   JSON.stringify(
     {

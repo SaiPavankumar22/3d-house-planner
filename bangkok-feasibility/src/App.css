@@ -368,6 +368,15 @@
   color: #9b2c2c;
 }
 
+.reported {
+  color: #8a6a12;
+  font-weight: 500;
+}
+
+.check.reported .check-mark {
+  color: #8a6a12;
+}
+
 .binding {
   margin: 0.75rem 0 0;
   font-size: 0.8rem;
@@ -560,6 +569,31 @@
   border-radius: 6px;
   font-size: 0.8rem;
   line-height: 1.35;
+}
+
+.boundary-warning {
+  margin: 0 0 0.85rem;
+  padding: 0.5rem 0.65rem;
+  background: #fdecea;
+  border: 1px solid #e5b4ad;
+  border-radius: 6px;
+  color: #7a1f1f;
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+
+.boundary-warning p {
+  margin: 0 0 0.3rem;
+}
+
+.boundary-warning .boundary-detail {
+  font-size: 0.74rem;
+  color: #5c3b3b;
+}
+
+.boundary-warning ul {
+  margin: 0.2rem 0 0;
+  padding-left: 1.1rem;
 }
 
 .regulation {

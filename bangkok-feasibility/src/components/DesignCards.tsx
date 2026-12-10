@@ -12,6 +12,16 @@ function meters(value: number): string {
   return `${Math.round(value).toLocaleString()} m²`
 }
 
+/** Only a rule that was actually checked and failed counts as a fail. */
+function isFail(row: DesignOption['checklist'][number]): boolean {
+  return row.status === 'fail'
+}
+
+/** Reported or not-transcribed rows are shown, but never counted as pass or fail. */
+function isUnverified(row: DesignOption['checklist'][number]): boolean {
+  return row.status === 'reported' || row.status === 'not-transcribed'
+}
+
 function checkLabel(id: string, language: Language, fallback: string): string {
   const labels: Record<string, ReturnType<typeof t>> = {
     use: t(language, 'checkUse'),
@@ -50,7 +60,8 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
       </p>
       <div className="design-tabs" role="tablist">
         {designs.map((design) => {
-          const fails = design.checklist.filter((row) => !row.pass).length
+          const fails = design.checklist.filter(isFail).length
+          const unverified = design.checklist.filter(isUnverified).length
           const selected = design.id === selectedId
           return (
             <button
@@ -65,11 +76,16 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
               {design.id === 'slab' ? t(language, 'slab') : t(language, 'tower')}
               <span className={fails === 0 ? 'pass' : 'fail'}>
                 {fails === 0
-                  ? t(language, 'allPass')
+                  ? t(language, 'noFails')
                   : fails === 1
                     ? t(language, 'oneFail')
                     : `${fails} ${t(language, 'fails')}`}
               </span>
+              {unverified > 0 ? (
+                <span className="reported">
+                  {' '}· {unverified} {t(language, 'notVerified')}
+                </span>
+              ) : null}
             </button>
           )
         })}
@@ -81,12 +97,12 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
             <p className="formula">
               {design.id === 'slab' ? t(language, 'slabSummary') : t(language, 'towerSummary')}
             </p>
-            {design.checklist.some((row) => !row.pass) ? (
+            {design.checklist.some(isFail) ? (
               <div className="failing-rules">
                 <strong>{t(language, 'failingRules')}</strong>
                 <ul>
                   {design.checklist
-                    .filter((row) => !row.pass)
+                    .filter(isFail)
                     .map((row) => (
                       <li key={row.id}>
                         <strong>{checkLabel(row.id, language, row.label)}</strong>

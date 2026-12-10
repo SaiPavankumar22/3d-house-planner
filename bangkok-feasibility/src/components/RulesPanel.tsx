@@ -1,5 +1,5 @@
 import type { ZoneRules } from '../types/rules'
-import type { ZoneLookupResult } from '../types/zone'
+import { BOUNDARY_REVIEW_DISTANCE_M, type ZoneLookupResult } from '../types/zone'
 import type { BuildingType } from '../engine/types'
 import { t, type Language, zoneMessage } from '../i18n'
 
@@ -43,6 +43,51 @@ function RuleRow({
       </div>
       <p className="rule-clause">{clause}</p>
     </li>
+  )
+}
+
+/**
+ * "Check zone for this plot" only when the loaded zoning data says the plot is
+ * split across zones or close to a zone edge. Otherwise a neutral source note.
+ */
+function BoundaryNotice({
+  lookup,
+  language,
+  boundaryNote,
+}: {
+  lookup: ZoneLookupResult
+  language: Language
+  boundaryNote: string
+}) {
+  const boundary = lookup.boundary
+  if (!boundary) return null
+  if (boundary.splitPlot || boundary.nearBoundary) {
+    const text = boundary.splitPlot
+      ? t(language, 'boundarySplit')
+      : t(language, 'boundaryNear').replace('{m}', String(Math.round(boundary.nearestEdgeM ?? 0)))
+    return (
+      <div className="boundary-warning" role="alert">
+        <p>{text}</p>
+        <p className="boundary-detail">{boundaryNote}</p>
+        {boundary.overlaps.length > 0 ? (
+          <ul>
+            {boundary.overlaps.map((overlap) => (
+              <li key={overlap.zoneCode}>
+                {overlap.zoneLabelTh}: {(overlap.share * 100).toFixed(0)}%
+              </li>
+            ))}
+            {boundary.outsideShare > 0.01 ? (
+              <li>{language === 'th' ? 'นอกข้อมูลผัง' : 'Outside loaded zones'}: {(boundary.outsideShare * 100).toFixed(0)}%</li>
+            ) : null}
+          </ul>
+        ) : null}
+      </div>
+    )
+  }
+  return (
+    <p className="regulation">
+      {t(language, 'boundaryClear').replace('{m}', String(BOUNDARY_REVIEW_DISTANCE_M))}
+    </p>
   )
 }
 
@@ -121,7 +166,7 @@ export function RulesPanel({
           ) : null}
           {rules.sourceNote ? <p className="regulation">{rules.sourceNote}</p> : null}
           <p className="regulation">{rules.regulation}</p>
-          <p className="regulation">{rules.boundaryNote}</p>
+          <BoundaryNotice lookup={lookup} language={language} boundaryNote={rules.boundaryNote} />
           <ul className="rule-list">
             <RuleRow
               label="Sub-zone"

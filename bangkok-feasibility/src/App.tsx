@@ -163,7 +163,7 @@ function App() {
         buildingLook={buildingLook}
         onBuildingLookChange={changeBuildingLook}
         buildingHeightM={buildingHeightM ?? result?.selectedHeightM ?? 3}
-        heightCapM={activeRules?.heightMaxM.value ?? null}
+        heightCapM={result?.footprint2d ? result.heightLimitM : null}
         floorHeightM={result?.floorHeightM ?? activeRules?.floorHeightM?.value ?? 3}
         onBuildingHeightChange={setBuildingHeightM}
         buildingType={buildingType}

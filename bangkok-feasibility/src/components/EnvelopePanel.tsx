@@ -45,7 +45,11 @@ export function EnvelopePanel({ result, pending, language }: EnvelopePanelProps)
         Side {result.appliedSideSetbackM} m, rear {result.appliedRearSetbackM} m.
       </p>
       {!result.usePermitted ? (
-        <p className="error">{t(language, 'buildingNotListed')}</p>
+        <p className="muted">
+          {result.buildingType === 'condo'
+            ? t(language, 'useCondoConditions')
+            : t(language, 'useNotTranscribed')}
+        </p>
       ) : null}
       {result.footprint2d == null ? (
         <p className="error">{t(language, 'noFootprint')}</p>
