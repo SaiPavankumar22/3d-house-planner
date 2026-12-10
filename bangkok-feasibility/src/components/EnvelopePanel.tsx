@@ -1,5 +1,6 @@
 import type { FeasibilityResult } from '../engine/types'
 import { t, type Language } from '../i18n'
+import { ruleLabel } from '../i18nRules'
 
 type EnvelopePanelProps = {
   result: FeasibilityResult | null
@@ -9,8 +10,8 @@ type EnvelopePanelProps = {
   language: Language
 }
 
-function meters(value: number): string {
-  return `${Math.round(value).toLocaleString()} m²`
+function areaText(value: number, language: Language): string {
+  return `${Math.round(value).toLocaleString()} ${language === 'th' ? 'ตร.ม.' : 'm²'}`
 }
 
 export function EnvelopePanel({ result, pending, awaitingEdge, language }: EnvelopePanelProps) {
@@ -29,6 +30,7 @@ export function EnvelopePanel({ result, pending, awaitingEdge, language }: Envel
     )
   }
 
+  const unit = language === 'th' ? 'ม.' : 'm'
   const bindingLabel =
     result.binding === 'far'
       ? t(language, 'farBinds')
@@ -45,8 +47,11 @@ export function EnvelopePanel({ result, pending, awaitingEdge, language }: Envel
       <h2>{t(language, 'envelope')}</h2>
       <p className="formula">
         {t(language, 'frontInset')} (
-        {result.frontSetbackVerified ? `${result.appliedFrontSetbackM.toFixed(1)} m` : 'not transcribed'}).
-        Side {result.appliedSideSetbackM} m, rear {result.appliedRearSetbackM} m.
+        {result.frontSetbackVerified
+          ? `${result.appliedFrontSetbackM.toFixed(1)} ${unit}`
+          : ruleLabel(language, 'notTranscribed')}
+        ). {ruleLabel(language, 'side')} {result.appliedSideSetbackM} {unit}, {ruleLabel(language, 'rear')}{' '}
+        {result.appliedRearSetbackM} {unit}.
       </p>
       {!result.usePermitted ? (
         <p className="muted">
@@ -61,12 +66,12 @@ export function EnvelopePanel({ result, pending, awaitingEdge, language }: Envel
       <dl className="stats">
         <div>
           <dt>{t(language, 'footprint')}</dt>
-          <dd>{meters(result.footprintAreaM2)}</dd>
+          <dd>{areaText(result.footprintAreaM2, language)}</dd>
         </div>
         <div>
           <dt>{t(language, 'heightCap')}</dt>
           <dd>
-            {result.heightLimitM} m
+            {Math.round(result.heightLimitM * 10) / 10} {unit}
             <span className="stat-note"> · {Math.round(result.achievableHeightM / result.floorHeightM)} {t(language, 'floors')}</span>
           </dd>
         </div>
@@ -74,20 +79,20 @@ export function EnvelopePanel({ result, pending, awaitingEdge, language }: Envel
           <dt>{t(language, 'farLimitedHeight')}</dt>
           <dd>
             <span className="reported">{t(language, 'reportedNotVerified')}</span>
-            <span className="stat-note"> {result.farLimitedHeightM} m</span>
+            <span className="stat-note"> {result.farLimitedHeightM} {unit}</span>
           </dd>
         </div>
         <div>
           <dt>{t(language, 'floors')}</dt>
           <dd>
-            {result.floorCount} × {result.floorHeightM} m
+            {result.floorCount} × {result.floorHeightM} {unit}
           </dd>
         </div>
         <div>
           <dt>{t(language, 'gfa')}</dt>
           <dd>
-            {meters(result.totalFloorAreaM2)}
-            <span className="stat-note"> / {meters(result.gfaMaxM2)} {t(language, 'max')}</span>
+            {areaText(result.totalFloorAreaM2, language)}
+            <span className="stat-note"> / {areaText(result.gfaMaxM2, language)} {t(language, 'max')}</span>
           </dd>
         </div>
         <div>
@@ -96,7 +101,7 @@ export function EnvelopePanel({ result, pending, awaitingEdge, language }: Envel
             <span className="reported">{t(language, 'reportedNotVerified')}</span>
             <span className="stat-note">
               {' '}
-              {meters(result.openSpace.actualM2)} vs {meters(result.openSpace.requiredM2)} reported
+              {areaText(result.openSpace.actualM2, language)} vs {areaText(result.openSpace.requiredM2, language)} reported
             </span>
           </dd>
         </div>
@@ -106,8 +111,10 @@ export function EnvelopePanel({ result, pending, awaitingEdge, language }: Envel
             <span className="reported">{t(language, 'notTranscribed')}</span>
             <span className="stat-note">
               {' '}
-              {result.minPlotWidthM.toFixed(1)} m /{' '}
-              {result.minPlotWidthRequiredM == null ? 'not transcribed' : `${result.minPlotWidthRequiredM} m`}
+              {result.minPlotWidthM.toFixed(1)} {unit} /{' '}
+              {result.minPlotWidthRequiredM == null
+                ? ruleLabel(language, 'notTranscribed')
+                : `${result.minPlotWidthRequiredM} ${unit}`}
             </span>
           </dd>
         </div>

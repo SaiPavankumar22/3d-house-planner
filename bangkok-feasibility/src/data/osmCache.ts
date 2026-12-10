@@ -1,5 +1,6 @@
 import type { Feature, FeatureCollection, Polygon, Position } from 'geojson'
-import { booleanIntersects, booleanPointInPolygon } from '@turf/turf'
+import { booleanIntersects } from '@turf/boolean-intersects'
+import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon'
 
 export type ViewBBox = {
   west: number
@@ -339,8 +340,25 @@ export function excludeBuildingsInsidePlot(
   plot: Polygon | null,
 ): FeatureCollection<Polygon> {
   if (!plot) return buildings
+  const [pWest, pSouth, pEast, pNorth] = ringBox(plot.coordinates[0] ?? [])
   return {
     type: 'FeatureCollection',
-    features: buildings.features.filter((building) => !booleanIntersects(building, plot)),
+    features: buildings.features.filter((building) => {
+      // Cheap box test first; the exact test only runs for buildings near the plot.
+      const [west, south, east, north] = buildingBox(building)
+      if (west > pEast || east < pWest || south > pNorth || north < pSouth) return true
+      return !booleanIntersects(building, plot)
+    }),
   }
+}
+
+const boxCache = new WeakMap<Feature<Polygon>, [number, number, number, number]>()
+
+function buildingBox(building: Feature<Polygon>): [number, number, number, number] {
+  let box = boxCache.get(building)
+  if (!box) {
+    box = ringBox(building.geometry.coordinates[0] ?? [])
+    boxCache.set(building, box)
+  }
+  return box
 }

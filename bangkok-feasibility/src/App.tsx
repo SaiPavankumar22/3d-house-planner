@@ -21,6 +21,7 @@ import { useFeasibility } from './hooks/useFeasibility'
 import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
 import { t, type Language } from './i18n'
+import { ruleLabel } from './i18nRules'
 import type { BuildingLook, FrontEdge } from './layers/buildingLooks'
 import { createHeightPlane } from './engine/setbacks'
 import type { OsmLoadInfo } from './data/osmCache'
@@ -194,7 +195,7 @@ function App() {
       <header className="app-header">
         <div>
           <div className="header-row">
-            <p className="eyebrow">Bangkok plot feasibility · {t(language, 'prototype')}</p>
+            <p className="eyebrow">{ruleLabel(language, 'appTitle')} · {t(language, 'prototype')}</p>
             <div className="language-toggle" aria-label="Language">
               <button
                 type="button"
@@ -214,7 +215,7 @@ function App() {
               </button>
             </div>
           </div>
-          <h1>Phra Khanong · ย.5 (Y5)</h1>
+          <h1>{ruleLabel(language, 'studyTitle')}</h1>
           <p className="subtitle">{t(language, 'subtitle')} {t(language, 'illustrative')}</p>
         </div>
       </header>
@@ -273,7 +274,7 @@ function App() {
             />
           ) : (
             <div className="map-placeholder">
-              {loadError ?? 'Loading study area…'}
+              {loadError ?? ruleLabel(language, 'loadingStudyArea')}
             </div>
           )}
           <div className="map-hints">

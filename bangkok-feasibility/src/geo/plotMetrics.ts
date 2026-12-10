@@ -1,4 +1,4 @@
-import { area } from '@turf/turf'
+import { area } from '@turf/area'
 import type { Feature, LineString, Polygon, Position } from 'geojson'
 
 /** Closed ring → edge count excluding closing duplicate. */

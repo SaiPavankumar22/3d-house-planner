@@ -1,9 +1,6 @@
 import type { ZoneRules } from '../types/rules'
 import type { BuildingType, CheckRow, DesignOption, FeasibilityResult } from './types'
 
-/** Illustrative condo frontage gate until MR 2556 is transcribed. */
-export const ILLUSTRATIVE_CONDO_ROAD_M = 10
-
 type Plate = Pick<
   DesignOption,
   'footprint2d' | 'footprintAreaM2' | 'floorCount' | 'heightM' | 'gfaM2'
@@ -12,6 +9,8 @@ type Plate = Pick<
 /**
  * Pass/fail rows for one massing. Every threshold comes from the shared
  * feasibility result and the zone rules, not from a second calculation path.
+ * Each row has an English `detail` and a `detailKey` + `detailParams` pair the UI uses
+ * to show the same line in another language.
  */
 export function checklistForDesign(
   plate: Plate,
@@ -31,6 +30,7 @@ export function checklistForDesign(
     plate.gfaM2 > 30000
       ? rules.highRise.roadWidthAbove30kM.value
       : rules.highRise.roadWidthUpTo30kM.value
+  const notApplicable = 'Not applicable below the high-rise trigger'
 
   return [
     {
@@ -39,6 +39,8 @@ export function checklistForDesign(
       pass: false,
       status: 'not-transcribed',
       detail: `${buildingType} conditions not transcribed`,
+      detailKey: 'useNotTranscribed',
+      detailParams: { type: buildingType },
       clause: useClause,
     },
     {
@@ -47,6 +49,13 @@ export function checklistForDesign(
       pass: false,
       status: 'reported',
       detail: `${far.toFixed(2)} reported vs ${rules.farMax.value}:1 (${m2(plate.gfaM2)} / ${m2(envelope.gfaMaxM2)})`,
+      detailKey: 'far',
+      detailParams: {
+        far: far.toFixed(2),
+        max: rules.farMax.value,
+        gfa: m2(plate.gfaM2),
+        gfaMax: m2(envelope.gfaMaxM2),
+      },
       clause: rules.farMax.clause,
     },
     {
@@ -55,6 +64,13 @@ export function checklistForDesign(
       pass: plate.heightM <= envelope.heightLimitM + 1e-6,
       status: plate.heightM <= envelope.heightLimitM + 1e-6 ? 'pass' : 'fail',
       detail: `${plate.heightM.toFixed(0)} m ≤ ${envelope.heightLimitM} m (${plate.floorCount} × ${envelope.floorHeightM} m)`,
+      detailKey: 'height',
+      detailParams: {
+        h: plate.heightM.toFixed(0),
+        cap: envelope.heightLimitM,
+        floors: plate.floorCount,
+        floorH: envelope.floorHeightM,
+      },
       clause: rules.heightPlane.clause,
     },
     {
@@ -66,6 +82,12 @@ export function checklistForDesign(
         plate.gfaM2 <= 0
           ? 'Reported assumption; not enforced'
           : `${openRatio.toFixed(2)} reported vs ${rules.openSpaceRatioMin.value} (${m2(openActual)} open)`,
+      detailKey: plate.gfaM2 <= 0 ? 'openNone' : 'open',
+      detailParams: {
+        ratio: openRatio.toFixed(2),
+        min: rules.openSpaceRatioMin.value,
+        open: m2(openActual),
+      },
       clause: rules.openSpaceRatioMin.clause,
     },
     {
@@ -78,6 +100,11 @@ export function checklistForDesign(
         : insideSetbacks
           ? 'Solid wall up to 15 m sits inside the verified setback footprint'
           : 'No plate inside the verified setback footprint',
+      detailKey: !verifiedSetback
+        ? 'setbackUnverified'
+        : insideSetbacks
+          ? 'setbackInside'
+          : 'setbackOutside',
       clause: `Side/rear ${rules.setbacksM.side.clause}; front ${rules.setbacksM.front.clause}`,
     },
     {
@@ -86,6 +113,8 @@ export function checklistForDesign(
       pass: false,
       status: 'not-transcribed',
       detail: `${envelope.minPlotWidthM.toFixed(1)} m; minimum plot width not transcribed`,
+      detailKey: 'plotWidth',
+      detailParams: { w: envelope.minPlotWidthM.toFixed(1) },
       clause: rules.minPlotWidthM.clause,
     },
     {
@@ -104,10 +133,16 @@ export function checklistForDesign(
           : 'not-transcribed',
       detail:
         !envelope.highRise
-          ? 'Not applicable below the high-rise trigger'
+          ? notApplicable
           : plate.gfaM2 > 30000
             ? `${roadReserveWidthM} m vs ${highRiseRoadThreshold} m`
             : `${roadReserveWidthM} m; connection to another road ≥ 10 m is not transcribed`,
+      detailKey: !envelope.highRise
+        ? 'notApplicableHighRise'
+        : plate.gfaM2 > 30000
+          ? 'roadCompare'
+          : 'roadConnection',
+      detailParams: { road: roadReserveWidthM, need: highRiseRoadThreshold },
       clause:
         rules.highRise.roadWidthUpTo30kM.clause,
     },
@@ -117,6 +152,8 @@ export function checklistForDesign(
       pass: false,
       status: 'not-transcribed',
       detail: `${m2(plate.gfaM2)} vs envelope ${m2(envelope.totalFloorAreaM2)}`,
+      detailKey: 'envelopeGfa',
+      detailParams: { gfa: m2(plate.gfaM2), env: m2(envelope.totalFloorAreaM2) },
       clause: 'Not transcribed as a legal pass/fail rule',
     },
     {
@@ -127,8 +164,10 @@ export function checklistForDesign(
         ? 'not-applicable'
         : envelope.frontageM >= rules.highRise.frontageM.value ? 'pass' : 'fail',
       detail: !envelope.highRise
-        ? 'Not applicable below the high-rise trigger'
+        ? notApplicable
         : `${envelope.frontageM.toFixed(1)} m vs ${rules.highRise.frontageM.value} m`,
+      detailKey: !envelope.highRise ? 'notApplicableHighRise' : 'frontageCompare',
+      detailParams: { f: envelope.frontageM.toFixed(1), need: rules.highRise.frontageM.value },
       clause: rules.highRise.frontageM.clause,
     },
     {
@@ -138,7 +177,9 @@ export function checklistForDesign(
       status: envelope.highRise ? 'not-transcribed' : 'not-applicable',
       detail: envelope.highRise
         ? `${rules.highRise.fireRoadM.value} m unobstructed around the building; geometry not transcribed`
-        : 'Not applicable below the high-rise trigger',
+        : notApplicable,
+      detailKey: envelope.highRise ? 'fireRoad' : 'notApplicableHighRise',
+      detailParams: { m: rules.highRise.fireRoadM.value },
       clause: rules.highRise.fireRoadM.clause,
     },
   ]

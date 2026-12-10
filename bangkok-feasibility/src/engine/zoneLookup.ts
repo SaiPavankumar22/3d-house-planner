@@ -1,4 +1,8 @@
-import { area, booleanPointInPolygon, centroid, featureCollection, intersect } from '@turf/turf'
+import { area } from '@turf/area'
+import { booleanPointInPolygon } from '@turf/boolean-point-in-polygon'
+import { centroid } from '@turf/centroid'
+import { featureCollection } from '@turf/helpers'
+import { intersect } from '@turf/intersect'
 import type { Feature, MultiPolygon, Polygon, Position } from 'geojson'
 import {
   BOUNDARY_REVIEW_DISTANCE_M,

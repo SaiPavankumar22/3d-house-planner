@@ -2,6 +2,7 @@ import type { ZoneRules } from '../types/rules'
 import { BOUNDARY_REVIEW_DISTANCE_M, type ZoneLookupResult } from '../types/zone'
 import type { BuildingType } from '../engine/types'
 import { t, type Language, zoneMessage } from '../i18n'
+import { localizeText, ruleLabel, type RuleLabelKey } from '../i18nRules'
 
 type RulesPanelProps = {
   rules: ZoneRules | null
@@ -12,36 +13,39 @@ type RulesPanelProps = {
   buildingType: BuildingType
 }
 
-function RuleRow({
-  label,
-  value,
-  unit,
-  clause,
-  status,
-}: {
+type RuleRowProps = {
+  language: Language
   label: string
   value: string | number | null
   unit?: string
   clause: string
   status?: 'verified' | 'reported' | 'not-transcribed'
-}) {
+}
+
+function RuleRow({ language, label, value, unit, clause, status }: RuleRowProps) {
   const statusNote =
     status === 'reported'
-      ? ' — reported, not verified'
+      ? ` — ${ruleLabel(language, 'reportedNote')}`
       : status === 'not-transcribed'
-        ? ' — not transcribed'
+        ? ` — ${ruleLabel(language, 'notTranscribedNote')}`
         : ''
+  const shown =
+    value == null
+      ? ruleLabel(language, 'notTranscribed')
+      : typeof value === 'string'
+        ? localizeText(language, value)
+        : value
   return (
     <li className="rule-row">
       <div className="rule-main">
         <span className="rule-label">{label}</span>
         <span className="rule-value">
-          {value == null ? 'not transcribed' : value}
+          {shown}
           {unit ? ` ${unit}` : ''}
           {statusNote}
         </span>
       </div>
-      <p className="rule-clause">{clause}</p>
+      <p className="rule-clause">{localizeText(language, clause)}</p>
     </li>
   )
 }
@@ -77,7 +81,9 @@ function BoundaryNotice({
               </li>
             ))}
             {boundary.outsideShare > 0.01 ? (
-              <li>{language === 'th' ? 'นอกข้อมูลผัง' : 'Outside loaded zones'}: {(boundary.outsideShare * 100).toFixed(0)}%</li>
+              <li>
+                {ruleLabel(language, 'outsideLoadedZones')}: {(boundary.outsideShare * 100).toFixed(0)}%
+              </li>
             ) : null}
           </ul>
         ) : null}
@@ -108,6 +114,8 @@ export function RulesPanel({
     )
   }
 
+  const label = (key: RuleLabelKey) => ruleLabel(language, key)
+
   return (
     <aside className="panel">
       <h2>{t(language, 'zoneLookup')}</h2>
@@ -129,7 +137,7 @@ export function RulesPanel({
         </div>
         <div>
           <dt>{t(language, 'buildingType')}</dt>
-          <dd>{buildingType === 'condo' ? t(language, 'condo') : buildingType}</dd>
+          <dd>{t(language, buildingType)}</dd>
         </div>
       </dl>
 
@@ -146,13 +154,15 @@ export function RulesPanel({
       ) : (
         <>
           <h3>
-            Zone {rules.zoneLabelTh}{' '}
+            {label('zone')} {rules.zoneLabelTh}{' '}
             <span className="code">({rules.zoneCode})</span>
           </h3>
           <p className="zone-name">
-            {rules.zoneNameEn}
+            {language === 'th' ? rules.zoneNameTh : rules.zoneNameEn}
             <br />
-            <span lang="th">{rules.zoneNameTh}</span>
+            <span lang={language === 'th' ? 'en' : 'th'}>
+              {language === 'th' ? rules.zoneNameEn : rules.zoneNameTh}
+            </span>
           </p>
           {rules.mock || lookup.provisional ? (
             <p className="mock-banner">
@@ -164,133 +174,166 @@ export function RulesPanel({
                 : null}
             </p>
           ) : null}
-          {rules.sourceNote ? <p className="regulation">{rules.sourceNote}</p> : null}
+          {rules.sourceNote ? (
+            <p className="regulation">{localizeText(language, rules.sourceNote)}</p>
+          ) : null}
           <p className="regulation">{rules.regulation}</p>
-          <BoundaryNotice lookup={lookup} language={language} boundaryNote={rules.boundaryNote} />
+          <BoundaryNotice
+            lookup={lookup}
+            language={language}
+            boundaryNote={localizeText(language, rules.boundaryNote)}
+          />
           <ul className="rule-list">
             <RuleRow
-              label="Sub-zone"
+              language={language}
+              label={label('subZone')}
               value={rules.subZone.value}
               clause={rules.subZone.clause}
               status={rules.subZone.status}
             />
             <RuleRow
-              label="Effective date"
+              language={language}
+              label={label('effectiveDate')}
               value={rules.effectiveDate.value}
               clause={rules.effectiveDate.clause}
               status={rules.effectiveDate.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleFar')}
               value={rules.farMax.value}
               clause={rules.farMax.clause}
               status={rules.farMax.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleOpenSpace')}
               value={rules.openSpaceRatioMin.value}
               clause={rules.openSpaceRatioMin.clause}
               status={rules.openSpaceRatioMin.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleHeight')}
-              value={`2 × horizontal distance to opposite road boundary`}
+              value={label('heightPlaneValue')}
               clause={rules.heightPlane.clause}
               status={rules.heightPlane.status}
             />
             <RuleRow
-              label="Height measurement"
+              language={language}
+              label={label('heightMeasurement')}
               value={rules.heightMeasurement.value}
               clause={rules.heightMeasurement.clause}
               status={rules.heightMeasurement.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleFront')}
               value={rules.setbacksM.front.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.setbacksM.front.clause}
               status={rules.setbacksM.front.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleSide')}
               value={rules.setbacksM.side.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.setbacksM.side.clause}
               status={rules.setbacksM.side.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleRear')}
               value={rules.setbacksM.rear.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.setbacksM.rear.clause}
               status={rules.setbacksM.rear.status}
             />
             <RuleRow
+              language={language}
               label={t(language, 'ruleWidth')}
               value={rules.minPlotWidthM.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.minPlotWidthM.clause}
               status={rules.minPlotWidthM.status}
             />
             <RuleRow
-              label="High-rise trigger"
-              value="≥ 23 m or ≥ 10,000 m² total floor area"
+              language={language}
+              label={label('highRiseTrigger')}
+              value={label('highRiseTriggerValue')}
               clause={`${rules.highRise.heightThresholdM.clause}; ${rules.highRise.floorAreaThresholdM2.clause}`}
               status="verified"
             />
             <RuleRow
-              label="High-rise road width"
-              value={`≤ 30,000 m²: ${rules.highRise.roadWidthUpTo30kM.value} m; above: ${rules.highRise.roadWidthAbove30kM.value} m`}
+              language={language}
+              label={label('highRiseRoad')}
+              value={
+                language === 'th'
+                  ? `≤ 30,000 ตร.ม.: ${rules.highRise.roadWidthUpTo30kM.value} ม.; เกินกว่านั้น: ${rules.highRise.roadWidthAbove30kM.value} ม.`
+                  : `≤ 30,000 m²: ${rules.highRise.roadWidthUpTo30kM.value} m; above: ${rules.highRise.roadWidthAbove30kM.value} m`
+              }
               clause={`${rules.highRise.roadWidthUpTo30kM.clause} ${rules.highRise.roadWidthAbove30kM.clause}`}
               status="verified"
             />
             <RuleRow
-              label="High-rise frontage"
+              language={language}
+              label={label('highRiseFrontage')}
               value={rules.highRise.frontageM.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.highRise.frontageM.clause}
               status="verified"
             />
             <RuleRow
-              label="High-rise fire road"
+              language={language}
+              label={label('highRiseFireRoad')}
               value={rules.highRise.fireRoadM.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.highRise.fireRoadM.clause}
               status="verified"
             />
             <RuleRow
-              label="FAR bonus cap"
+              language={language}
+              label={label('farBonusCap')}
               value={`${rules.farBonusCap.value}:1`}
               clause={rules.farBonusCap.clause}
               status={rules.farBonusCap.status}
             />
             <RuleRow
-              label="Residential plot open space"
+              language={language}
+              label={label('residentialOpenSpace')}
               value={`${rules.residentialOpenSpace.value * 100}%`}
               clause={rules.residentialOpenSpace.clause}
               status={rules.residentialOpenSpace.status}
             />
             <RuleRow
-              label="Reported front setback, 10–20 m roads"
-              value={`${rules.reportedSetbacks.frontRoad10to20Ratio.value * 100}% of road width`}
+              language={language}
+              label={label('reportedFront10to20')}
+              value={`${rules.reportedSetbacks.frontRoad10to20Ratio.value * 100}% ${label('ofRoadWidth')}`}
               clause={rules.reportedSetbacks.frontRoad10to20Ratio.clause}
               status={rules.reportedSetbacks.frontRoad10to20Ratio.status}
             />
             <RuleRow
-              label="Reported front setback, over 20 m"
+              language={language}
+              label={label('reportedFrontOver20')}
               value={rules.reportedSetbacks.frontRoadOver20M.value}
-              unit="m"
+              unit={language === 'th' ? 'ม.' : 'm'}
               clause={rules.reportedSetbacks.frontRoadOver20M.clause}
               status={rules.reportedSetbacks.frontRoadOver20M.status}
             />
             <RuleRow
-              label="Reported side/rear walls with openings"
-              value={`≤ 9 m: ${rules.reportedSetbacks.sideRearOpeningsUpTo9M.value} m; 9–23 m: ${rules.reportedSetbacks.sideRearOpenings9to23M.value} m`}
+              language={language}
+              label={label('reportedSideRear')}
+              value={
+                language === 'th'
+                  ? `≤ 9 ม.: ${rules.reportedSetbacks.sideRearOpeningsUpTo9M.value} ม.; 9–23 ม.: ${rules.reportedSetbacks.sideRearOpenings9to23M.value} ม.`
+                  : `≤ 9 m: ${rules.reportedSetbacks.sideRearOpeningsUpTo9M.value} m; 9–23 m: ${rules.reportedSetbacks.sideRearOpenings9to23M.value} m`
+              }
               clause={`${rules.reportedSetbacks.sideRearOpeningsUpTo9M.clause} ${rules.reportedSetbacks.sideRearOpenings9to23M.clause}`}
               status="reported"
             />
           </ul>
-          <p className="regulation">{rules.draftNote}</p>
+          <p className="regulation">{localizeText(language, rules.draftNote)}</p>
         </>
       )}
     </aside>

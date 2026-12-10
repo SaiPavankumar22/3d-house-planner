@@ -1,5 +1,6 @@
 import type { DesignId, DesignOption } from '../engine/types'
 import { t, type Language } from '../i18n'
+import { checkDetail, checkLabel, localizeText } from '../i18nRules'
 
 type DesignCardsProps = {
   designs: [DesignOption, DesignOption] | null
@@ -8,8 +9,8 @@ type DesignCardsProps = {
   language: Language
 }
 
-function meters(value: number): string {
-  return `${Math.round(value).toLocaleString()} m²`
+function areaText(value: number, language: Language): string {
+  return `${Math.round(value).toLocaleString()} ${language === 'th' ? 'ตร.ม.' : 'm²'}`
 }
 
 /** Only a rule that was actually checked and failed counts as a fail. */
@@ -20,16 +21,6 @@ function isFail(row: DesignOption['checklist'][number]): boolean {
 /** Reported or not-transcribed rows are shown, but never counted as pass or fail. */
 function isUnverified(row: DesignOption['checklist'][number]): boolean {
   return row.status === 'reported' || row.status === 'not-transcribed'
-}
-
-function checkLabel(id: string, language: Language, fallback: string): string {
-  const labels: Record<string, ReturnType<typeof t>> = {
-    use: t(language, 'checkUse'),
-    setbacks: t(language, 'checkSetbacks'),
-    road: t(language, 'checkRoad'),
-    'envelope-gfa': t(language, 'checkEnvelopeGfa'),
-  }
-  return labels[id] ?? fallback
 }
 
 function statusLabel(
@@ -105,8 +96,8 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
                     .filter(isFail)
                     .map((row) => (
                       <li key={row.id}>
-                        <strong>{checkLabel(row.id, language, row.label)}</strong>
-                        <span>{row.detail}</span>
+                        <strong>{checkLabel(language, row.id, row.label)}</strong>
+                        <span>{checkDetail(language, row)}</span>
                       </li>
                     ))}
                 </ul>
@@ -115,7 +106,7 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
             <dl className="stats">
               <div>
                 <dt>{t(language, 'plate')}</dt>
-                <dd>{meters(design.footprintAreaM2)}</dd>
+                <dd>{areaText(design.footprintAreaM2, language)}</dd>
               </div>
               <div>
                 <dt>{t(language, 'floors')}</dt>
@@ -123,11 +114,11 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
               </div>
               <div>
                 <dt>{t(language, 'height')}</dt>
-                <dd>{design.heightM.toFixed(0)} m</dd>
+                <dd>{design.heightM.toFixed(0)} {language === 'th' ? 'ม.' : 'm'}</dd>
               </div>
               <div>
                 <dt>{t(language, 'gfa')}</dt>
-                <dd>{meters(design.gfaM2)}</dd>
+                <dd>{areaText(design.gfaM2, language)}</dd>
               </div>
             </dl>
             <ul className="checklist">
@@ -140,9 +131,9 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
                     {statusLabel(row.status, language)}
                   </span>
                   <span>
-                    <strong>{checkLabel(row.id, language, row.label)}</strong>
-                    <span className="check-detail">{row.detail}</span>
-                    <span className="rule-clause">{row.clause}</span>
+                    <strong>{checkLabel(language, row.id, row.label)}</strong>
+                    <span className="check-detail">{checkDetail(language, row)}</span>
+                    <span className="rule-clause">{localizeText(language, row.clause)}</span>
                   </span>
                 </li>
               ))}

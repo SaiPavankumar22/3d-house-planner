@@ -28,7 +28,10 @@ export type CheckRow = {
   label: string
   pass: boolean
   status?: 'pass' | 'fail' | 'reported' | 'not-transcribed' | 'not-applicable'
+  /** English detail line; the UI uses `detailKey` + `detailParams` to localise it. */
   detail: string
+  detailKey?: string
+  detailParams?: Record<string, string | number>
   clause: string
 }
 

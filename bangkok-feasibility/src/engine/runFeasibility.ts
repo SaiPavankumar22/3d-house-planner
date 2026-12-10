@@ -1,17 +1,8 @@
-import { area } from '@turf/turf'
+import { area } from '@turf/area'
 import type { ZoneRules } from '../types/rules'
 import { buildDesigns } from './designs'
 import { footprintAfterSetbacks, heightPlaneLimitM, minAxisWidthM } from './setbacks'
 import type { FeasibilityInput, FeasibilityResult, OpenSpaceCheck } from './types'
-
-/**
- * Illustrative until MR 2556 transcription:
- * front inset = zone front setback + half the road reserve width,
- * so the envelope moves whenever the road-width control changes.
- */
-export function appliedFrontSetbackM(zoneFrontM: number, roadReserveWidthM: number): number {
-  return zoneFrontM + Math.max(0, roadReserveWidthM) / 2
-}
 
 export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): FeasibilityResult {
   const plotAreaM2 = area(input.plot)

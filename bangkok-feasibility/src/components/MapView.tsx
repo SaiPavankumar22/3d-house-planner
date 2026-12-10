@@ -25,11 +25,7 @@ import {
   loadOsmBuildings,
   type OsmLoadInfo,
 } from '../data/osmCache'
-import {
-  createEnvelopeLayer,
-  type EnvelopeLayerHandle,
-  type HeightPlaneFn,
-} from '../layers/threeEnvelope'
+import type { EnvelopeLayerHandle, HeightPlaneFn } from '../layers/threeEnvelope'
 import type { BuildingLook, FrontEdge } from '../layers/buildingLooks'
 
 export type ContextStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -120,6 +116,41 @@ export function MapView({
   const envelopeRef = useRef<EnvelopeLayerHandle | null>(null)
   const onContextStatusRef = useRef(onContextStatus)
   const onDrawingChangeRef = useRef(onDrawingChange)
+  // Latest 3D inputs, replayed into the layer once it has finished loading.
+  const latestRef = useRef({
+    viewMode,
+    buildingLook,
+    designFrontEdge,
+    heightPlane,
+    footprint,
+    envelopeHeightM,
+    designFootprint,
+    designHeightM,
+    designColor,
+  })
+  useEffect(() => {
+    latestRef.current = {
+      viewMode,
+      buildingLook,
+      designFrontEdge,
+      heightPlane,
+      footprint,
+      envelopeHeightM,
+      designFootprint,
+      designHeightM,
+      designColor,
+    }
+  }, [
+    viewMode,
+    buildingLook,
+    designFrontEdge,
+    heightPlane,
+    footprint,
+    envelopeHeightM,
+    designFootprint,
+    designHeightM,
+    designColor,
+  ])
 
   useEffect(() => {
     toolModeRef.current = toolMode
@@ -335,14 +366,6 @@ export function MapView({
 
       refreshContext()
 
-      try {
-        const envelope = createEnvelopeLayer(map)
-        envelopeRef.current = envelope
-        map.addLayer(envelope)
-      } catch (err) {
-        console.error('Envelope layer failed', err)
-      }
-
       map.addSource(FRONT_SOURCE, {
         type: 'geojson',
         data: { type: 'FeatureCollection', features: [] },
@@ -357,6 +380,25 @@ export function MapView({
           'line-width': 5,
         },
       })
+
+      // Three.js is large, so the 3D layer loads on demand after the map is usable.
+      void import('../layers/threeEnvelope')
+        .then(({ createEnvelopeLayer }) => {
+          if (mapRef.current !== map) return
+          const envelope = createEnvelopeLayer(map)
+          envelopeRef.current = envelope
+          map.addLayer(envelope, map.getLayer(FRONT_LAYER) ? FRONT_LAYER : undefined)
+          const latest = latestRef.current
+          envelope.setViewMode(latest.viewMode)
+          envelope.setLook(latest.buildingLook)
+          envelope.setFrontEdge(latest.designFrontEdge)
+          envelope.setHeightPlane(latest.heightPlane)
+          envelope.setEnvelope(latest.footprint, latest.envelopeHeightM)
+          envelope.setDesign(latest.designFootprint, latest.designHeightM, latest.designColor)
+        })
+        .catch((err) => {
+          console.error('Envelope layer failed', err)
+        })
 
       draw.start()
       draw.setMode('polygon')
@@ -467,12 +509,16 @@ export function MapView({
   }, [plot, frontEdgeIndex])
 
   // Hide every OSM building that touches the drawn plot, including the setback band.
+  // Throttled so dragging a vertex does not re-filter and re-upload buildings every event.
   useEffect(() => {
-    const map = mapRef.current
-    if (!map) return
-    const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
-    if (!source) return
-    source.setData(excludeBuildingsInsidePlot(osmDataRef.current, plot))
+    const timer = window.setTimeout(() => {
+      const map = mapRef.current
+      if (!map) return
+      const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
+      if (!source) return
+      source.setData(excludeBuildingsInsidePlot(osmDataRef.current, plot))
+    }, 80)
+    return () => window.clearTimeout(timer)
   }, [plot])
 
   useEffect(() => {

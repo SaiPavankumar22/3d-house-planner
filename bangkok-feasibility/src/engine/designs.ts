@@ -1,4 +1,4 @@
-import { area } from '@turf/turf'
+import { area } from '@turf/area'
 import type { Polygon, Position } from 'geojson'
 import type { ZoneRules } from '../types/rules'
 import { checklistForDesign } from './checklist'

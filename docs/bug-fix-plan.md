@@ -3,13 +3,13 @@
 Source: code review of `bangkok-feasibility` after commit `d8b1b46`.
 Rule: do not add or change any legal value. Anything not supplied stays "not transcribed" and never PASS.
 
-Verification gate after every phase: `npm run lint`, `npm run build`, `npx tsx scripts/check-engine.ts`, then a browser check with `window.__drawPlot` (dev only).
+Verification gate after every phase: `npm run lint`, `npm run build`, `npm test` (Vitest, replaces the old `scripts/check-engine.ts`), `npm run e2e` (Playwright smoke), then a browser check with `window.__drawPlot` (dev only).
 
 ## Status
 
 - Phase 1 (B1 to B5): done and pushed in `26258e6`.
-- Phase 2 (B6 to B14): done, see the notes under the Phase 2 table. Not yet pushed.
-- Phase 3 (L1 to L6): not started.
+- Phase 2 (B6 to B14): done and pushed in `eb59d47`.
+- Phase 3 (L1 to L6): done, see the notes below the Phase 3 table.
 
 ## Phase 1: wrong information on screen (do first)
 
@@ -57,6 +57,16 @@ Verification gate after every phase: `npm run lint`, `npm run build`, `npx tsx s
 | L4 | 2 MB bundle | Import individual `@turf/*` modules, lazy-load the 3D layer. |
 | L5 | Drag performance | Pre-filter buildings by bbox and throttle exclusion while dragging. |
 | L6 | No automated tests | Add Vitest for the engine (height plane, high-rise tests, status rules) and one Playwright smoke test. Add a GitHub Action running lint, build, tests. |
+
+### Phase 3 implementation notes
+
+- L1: rule labels, checklist details and clause text go through `src/i18nRules.ts`; the engine emits `detailKey` / `detailParams`; unknown text falls back to English.
+- L2: front-setback wording now comes from the verified rule text.
+- L3: `appliedFrontSetbackM` function and `ILLUSTRATIVE_CONDO_ROAD_M` removed.
+- L4: individual `@turf/*` imports; the three.js layer is a lazy chunk (about 580 kB) loaded on first map ready, with the latest props replayed once it arrives.
+- L5: `excludeBuildingsInsidePlot` pre-filters by bounding box; the exclusion effect is debounced by 80 ms.
+- L6: Vitest suite in `src/engine/engine.test.ts` (16 tests), Playwright smoke test in `e2e/smoke.spec.ts` (draw, pick edge, Thai toggle, no page errors), CI in `.github/workflows/ci.yml` (lint, test, build, then e2e).
+- Still open: the main chunk is about 1.6 MB (maplibre-gl dominates) and Overpass loading is untested against live data in CI.
 
 ## Order of work
 
