@@ -17,19 +17,28 @@ function RuleRow({
   value,
   unit,
   clause,
+  status,
 }: {
   label: string
-  value: string | number
+  value: string | number | null
   unit?: string
   clause: string
+  status?: 'verified' | 'reported' | 'not-transcribed'
 }) {
+  const statusNote =
+    status === 'reported'
+      ? ' — reported, not verified'
+      : status === 'not-transcribed'
+        ? ' — not transcribed'
+        : ''
   return (
     <li className="rule-row">
       <div className="rule-main">
         <span className="rule-label">{label}</span>
         <span className="rule-value">
-          {value}
+          {value == null ? 'not transcribed' : value}
           {unit ? ` ${unit}` : ''}
+          {statusNote}
         </span>
       </div>
       <p className="rule-clause">{clause}</p>
@@ -112,48 +121,131 @@ export function RulesPanel({
           ) : null}
           {rules.sourceNote ? <p className="regulation">{rules.sourceNote}</p> : null}
           <p className="regulation">{rules.regulation}</p>
+          <p className="regulation">{rules.boundaryNote}</p>
           <ul className="rule-list">
+            <RuleRow
+              label="Sub-zone"
+              value={rules.subZone.value}
+              clause={rules.subZone.clause}
+              status={rules.subZone.status}
+            />
+            <RuleRow
+              label="Effective date"
+              value={rules.effectiveDate.value}
+              clause={rules.effectiveDate.clause}
+              status={rules.effectiveDate.status}
+            />
             <RuleRow
               label={t(language, 'ruleFar')}
               value={rules.farMax.value}
               clause={rules.farMax.clause}
+              status={rules.farMax.status}
             />
             <RuleRow
               label={t(language, 'ruleOpenSpace')}
               value={rules.openSpaceRatioMin.value}
               clause={rules.openSpaceRatioMin.clause}
+              status={rules.openSpaceRatioMin.status}
             />
             <RuleRow
               label={t(language, 'ruleHeight')}
-              value={rules.heightMaxM.value}
-              unit="m"
-              clause={rules.heightMaxM.clause}
+              value={`2 × horizontal distance to opposite road boundary`}
+              clause={rules.heightPlane.clause}
+              status={rules.heightPlane.status}
+            />
+            <RuleRow
+              label="Height measurement"
+              value={rules.heightMeasurement.value}
+              clause={rules.heightMeasurement.clause}
+              status={rules.heightMeasurement.status}
             />
             <RuleRow
               label={t(language, 'ruleFront')}
               value={rules.setbacksM.front.value}
               unit="m"
               clause={rules.setbacksM.front.clause}
+              status={rules.setbacksM.front.status}
             />
             <RuleRow
               label={t(language, 'ruleSide')}
               value={rules.setbacksM.side.value}
               unit="m"
               clause={rules.setbacksM.side.clause}
+              status={rules.setbacksM.side.status}
             />
             <RuleRow
               label={t(language, 'ruleRear')}
               value={rules.setbacksM.rear.value}
               unit="m"
               clause={rules.setbacksM.rear.clause}
+              status={rules.setbacksM.rear.status}
             />
             <RuleRow
               label={t(language, 'ruleWidth')}
               value={rules.minPlotWidthM.value}
               unit="m"
               clause={rules.minPlotWidthM.clause}
+              status={rules.minPlotWidthM.status}
+            />
+            <RuleRow
+              label="High-rise trigger"
+              value="≥ 23 m or ≥ 10,000 m² total floor area"
+              clause={`${rules.highRise.heightThresholdM.clause}; ${rules.highRise.floorAreaThresholdM2.clause}`}
+              status="verified"
+            />
+            <RuleRow
+              label="High-rise road width"
+              value={`≤ 30,000 m²: ${rules.highRise.roadWidthUpTo30kM.value} m; above: ${rules.highRise.roadWidthAbove30kM.value} m`}
+              clause={`${rules.highRise.roadWidthUpTo30kM.clause} ${rules.highRise.roadWidthAbove30kM.clause}`}
+              status="verified"
+            />
+            <RuleRow
+              label="High-rise frontage"
+              value={rules.highRise.frontageM.value}
+              unit="m"
+              clause={rules.highRise.frontageM.clause}
+              status="verified"
+            />
+            <RuleRow
+              label="High-rise fire road"
+              value={rules.highRise.fireRoadM.value}
+              unit="m"
+              clause={rules.highRise.fireRoadM.clause}
+              status="verified"
+            />
+            <RuleRow
+              label="FAR bonus cap"
+              value={`${rules.farBonusCap.value}:1`}
+              clause={rules.farBonusCap.clause}
+              status={rules.farBonusCap.status}
+            />
+            <RuleRow
+              label="Residential plot open space"
+              value={`${rules.residentialOpenSpace.value * 100}%`}
+              clause={rules.residentialOpenSpace.clause}
+              status={rules.residentialOpenSpace.status}
+            />
+            <RuleRow
+              label="Reported front setback, 10–20 m roads"
+              value={`${rules.reportedSetbacks.frontRoad10to20Ratio.value * 100}% of road width`}
+              clause={rules.reportedSetbacks.frontRoad10to20Ratio.clause}
+              status={rules.reportedSetbacks.frontRoad10to20Ratio.status}
+            />
+            <RuleRow
+              label="Reported front setback, over 20 m"
+              value={rules.reportedSetbacks.frontRoadOver20M.value}
+              unit="m"
+              clause={rules.reportedSetbacks.frontRoadOver20M.clause}
+              status={rules.reportedSetbacks.frontRoadOver20M.status}
+            />
+            <RuleRow
+              label="Reported side/rear walls with openings"
+              value={`≤ 9 m: ${rules.reportedSetbacks.sideRearOpeningsUpTo9M.value} m; 9–23 m: ${rules.reportedSetbacks.sideRearOpenings9to23M.value} m`}
+              clause={`${rules.reportedSetbacks.sideRearOpeningsUpTo9M.clause} ${rules.reportedSetbacks.sideRearOpenings9to23M.clause}`}
+              status="reported"
             />
           </ul>
+          <p className="regulation">{rules.draftNote}</p>
         </>
       )}
     </aside>

@@ -41,8 +41,8 @@ export function EnvelopePanel({ result, pending, language }: EnvelopePanelProps)
       <h2>{t(language, 'envelope')}</h2>
       <p className="formula">
         {t(language, 'frontInset')} (
-        {result.appliedFrontSetbackM.toFixed(1)} m). Side {result.appliedSideSetbackM} m, rear{' '}
-        {result.appliedRearSetbackM} m.
+        {result.frontSetbackVerified ? `${result.appliedFrontSetbackM.toFixed(1)} m` : 'not transcribed'}).
+        Side {result.appliedSideSetbackM} m, rear {result.appliedRearSetbackM} m.
       </p>
       {!result.usePermitted ? (
         <p className="error">{t(language, 'buildingNotListed')}</p>
@@ -75,24 +75,21 @@ export function EnvelopePanel({ result, pending, language }: EnvelopePanelProps)
         <div>
           <dt>{t(language, 'openSpace')}</dt>
           <dd>
-            <span className={result.openSpace.pass ? 'pass' : 'fail'}>
-              {result.openSpace.pass ? t(language, 'pass') : t(language, 'fail')}
-            </span>
+            <span className="reported">{t(language, 'reportedNotVerified')}</span>
             <span className="stat-note">
               {' '}
-              {meters(result.openSpace.actualM2)} vs {meters(result.openSpace.requiredM2)} required
+              {meters(result.openSpace.actualM2)} vs {meters(result.openSpace.requiredM2)} reported
             </span>
           </dd>
         </div>
         <div>
           <dt>{t(language, 'plotWidth')}</dt>
           <dd>
-            <span className={result.minPlotWidthPass ? 'pass' : 'fail'}>
-              {result.minPlotWidthPass ? t(language, 'pass') : t(language, 'fail')}
-            </span>
+            <span className="reported">{t(language, 'notTranscribed')}</span>
             <span className="stat-note">
               {' '}
-              {result.minPlotWidthM.toFixed(1)} m / {result.minPlotWidthRequiredM} m
+              {result.minPlotWidthM.toFixed(1)} m /{' '}
+              {result.minPlotWidthRequiredM == null ? 'not transcribed' : `${result.minPlotWidthRequiredM} m`}
             </span>
           </dd>
         </div>

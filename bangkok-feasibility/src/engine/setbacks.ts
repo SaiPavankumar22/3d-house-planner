@@ -247,3 +247,37 @@ export function minAxisWidthM(polygon: Polygon): number {
   }
   return Math.min(maxX - minX, maxY - minY)
 }
+
+/**
+ * Verified MR 55 sloped height plane. The selected front edge is treated as
+ * the road edge; the road reserve is the distance to the opposite boundary.
+ */
+export function heightPlaneLimitM(
+  plot: Polygon,
+  footprint: Polygon | null,
+  frontEdgeIndex: number,
+  roadWidthM: number,
+): number {
+  if (!footprint) return 0
+  const source = openRing(plot.coordinates[0] ?? [])
+  const built = openRing(footprint.coordinates[0] ?? [])
+  if (source.length < 3 || built.length < 3) return 0
+  const origin = ringOrigin(source)
+  const local = source.map((point) => toLocal(point[0], point[1], origin.lng, origin.lat))
+  const normalized = ccwRingWithFront(local, frontEdgeIndex)
+  const front = normalized.frontEdgeIndex
+  const a = normalized.ring[front]
+  const b = normalized.ring[(front + 1) % normalized.ring.length]
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const length = Math.hypot(dx, dy) || 1
+  const inward = { x: -dy / length, y: dx / length }
+  const builtLocal = built.map((point) => toLocal(point[0], point[1], origin.lng, origin.lat))
+  const minimumDistance = Math.min(
+    ...builtLocal.map((point) => {
+      const inwardDistance = (point.x - a.x) * inward.x + (point.y - a.y) * inward.y
+      return Math.max(0, roadWidthM + inwardDistance)
+    }),
+  )
+  return Math.max(0, 2 * minimumDistance)
+}

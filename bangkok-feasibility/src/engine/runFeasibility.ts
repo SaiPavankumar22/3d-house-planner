@@ -1,7 +1,7 @@
 import { area } from '@turf/turf'
 import type { ZoneRules } from '../types/rules'
 import { buildDesigns } from './designs'
-import { footprintAfterSetbacks, minAxisWidthM } from './setbacks'
+import { footprintAfterSetbacks, heightPlaneLimitM, minAxisWidthM } from './setbacks'
 import type { FeasibilityInput, FeasibilityResult, OpenSpaceCheck } from './types'
 
 /**
@@ -15,14 +15,22 @@ export function appliedFrontSetbackM(zoneFrontM: number, roadReserveWidthM: numb
 
 export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): FeasibilityResult {
   const plotAreaM2 = area(input.plot)
-  const floorHeightM = rules.floorHeightM?.value ?? 3
-  const heightLimitM = rules.heightMaxM.value
-  const frontM = appliedFrontSetbackM(rules.setbacksM.front.value, input.roadReserveWidthM)
+  const floorHeightM = rules.floorHeightM?.value ?? 3.2
+  const frontM =
+    input.roadReserveWidthM < 6
+      ? Math.max(0, rules.setbacksM.front.value - input.roadReserveWidthM / 2)
+      : 0
   const sideM = rules.setbacksM.side.value
   const rearM = rules.setbacksM.rear.value
 
   const footprint2d = footprintAfterSetbacks(input.plot, input.frontEdgeIndex, frontM, sideM, rearM)
   const footprintAreaM2 = footprint2d ? area(footprint2d) : 0
+  const heightLimitM = heightPlaneLimitM(
+    input.plot,
+    footprint2d,
+    input.frontEdgeIndex,
+    input.roadReserveWidthM,
+  )
 
   const gfaMaxM2 = Math.max(0, rules.farMax.value) * plotAreaM2
   const floorsByHeight = Math.max(0, Math.floor(heightLimitM / floorHeightM))
@@ -48,7 +56,11 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
   const actualOpenM2 = Math.max(0, plotAreaM2 - footprintAreaM2)
   const openSpace = openSpaceCheck(actualOpenM2, totalFloorAreaM2, rules.openSpaceRatioMin.value)
   const minPlotWidthM = minAxisWidthM(input.plot)
-  const usePermitted = rules.allowedUses.some((use) => use.use === input.buildingType)
+  const usePermitted = false
+  const frontageM = frontEdgeLengthM(input.plot, input.frontEdgeIndex)
+  const highRise =
+    selectedHeightM >= rules.highRise.heightThresholdM.value ||
+    totalFloorAreaM2 >= rules.highRise.floorAreaThresholdM2.value
 
   const envelope = {
     zoneCode: input.zoneCode,
@@ -58,6 +70,7 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
     footprintAreaM2,
     footprint2d,
     appliedFrontSetbackM: frontM,
+    frontSetbackVerified: input.roadReserveWidthM < 6,
     appliedSideSetbackM: sideM,
     appliedRearSetbackM: rearM,
     heightLimitM,
@@ -71,11 +84,27 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
     openSpace,
     minPlotWidthM,
     minPlotWidthRequiredM: rules.minPlotWidthM.value,
-    minPlotWidthPass: minPlotWidthM + 1e-6 >= rules.minPlotWidthM.value,
+    minPlotWidthPass: false,
+    frontageM,
+    highRise,
     envelope3d: { floorHeightM, maxHeightM: achievableHeightM },
   }
 
   return { ...envelope, designs: buildDesigns(input, rules, envelope) }
+}
+
+function frontEdgeLengthM(plot: FeasibilityInput['plot'], edgeIndex: number): number {
+  const ring = plot.coordinates[0] ?? []
+  if (ring.length < 2) return 0
+  const edgeCount = ring.length - 1
+  const index = ((edgeIndex % edgeCount) + edgeCount) % edgeCount
+  const a = ring[index]
+  const b = ring[index + 1]
+  const metersPerLng = 111320 * Math.cos((a[1] * Math.PI) / 180)
+  return Math.hypot(
+    (b[0] - a[0]) * metersPerLng,
+    (b[1] - a[1]) * 110540,
+  )
 }
 
 function openSpaceCheck(actualM2: number, gfaM2: number, minRatio: number): OpenSpaceCheck {

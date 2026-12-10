@@ -23,94 +23,123 @@ export function checklistForDesign(
 ): CheckRow[] {
   const far = envelope.plotAreaM2 > 0 ? plate.gfaM2 / envelope.plotAreaM2 : 0
   const openActual = Math.max(0, envelope.plotAreaM2 - plate.footprintAreaM2)
-  const open =
-    plate.gfaM2 <= 0
-      ? { pass: plate.footprint2d != null, ratio: Number.POSITIVE_INFINITY, required: 0 }
-      : {
-          pass: openActual / plate.gfaM2 + 1e-9 >= rules.openSpaceRatioMin.value,
-          ratio: openActual / plate.gfaM2,
-          required: rules.openSpaceRatioMin.value * plate.gfaM2,
-        }
-  const gfaGap = Math.abs(plate.gfaM2 - envelope.totalFloorAreaM2)
-  const gfaMatch =
-    plate.footprint2d != null &&
-    gfaGap <= Math.max(1, envelope.totalFloorAreaM2 * 0.01)
-
+  const openRatio = plate.gfaM2 > 0 ? openActual / plate.gfaM2 : Number.POSITIVE_INFINITY
   const useClause = rules.allowedUses.find((use) => use.use === buildingType)?.clause
-    ?? `MOCK — verify ${buildingType} from MR 2556 ข้อ 12 and บัญชีท้าย ย.5`
+    ?? `Condo/use conditions not transcribed for ${buildingType}.`
+  const verifiedSetback = plate.heightM <= 15 && roadReserveWidthM < 6
+  const highRiseRoadThreshold =
+    plate.gfaM2 > 30000
+      ? rules.highRise.roadWidthAbove30kM.value
+      : rules.highRise.roadWidthUpTo30kM.value
 
   return [
     {
       id: 'use',
       label: 'Use',
-      pass: envelope.usePermitted,
-      detail: envelope.usePermitted
-        ? `${buildingType} is listed for ย.5`
-        : `${buildingType} is not listed for this zone`,
+      pass: false,
+      status: 'not-transcribed',
+      detail: `${buildingType} conditions not transcribed`,
       clause: useClause,
     },
     {
       id: 'far',
       label: 'FAR',
-      pass: plate.gfaM2 <= envelope.gfaMaxM2 + 1e-6,
-      detail: `${far.toFixed(2)} ≤ ${rules.farMax.value} (${m2(plate.gfaM2)} / ${m2(envelope.gfaMaxM2)} max)`,
+      pass: false,
+      status: 'reported',
+      detail: `${far.toFixed(2)} reported vs ${rules.farMax.value}:1 (${m2(plate.gfaM2)} / ${m2(envelope.gfaMaxM2)})`,
       clause: rules.farMax.clause,
     },
     {
       id: 'height',
       label: 'Height',
       pass: plate.heightM <= envelope.heightLimitM + 1e-6,
+      status: plate.heightM <= envelope.heightLimitM + 1e-6 ? 'pass' : 'fail',
       detail: `${plate.heightM.toFixed(0)} m ≤ ${envelope.heightLimitM} m (${plate.floorCount} × ${envelope.floorHeightM} m)`,
-      clause: rules.heightMaxM.clause,
+      clause: rules.heightPlane.clause,
     },
     {
       id: 'open-space',
       label: 'Open space',
-      pass: open.pass,
+      pass: false,
+      status: 'reported',
       detail:
         plate.gfaM2 <= 0
-          ? 'No floor area to compare'
-          : `${open.ratio.toFixed(2)} vs ${rules.openSpaceRatioMin.value} (${m2(openActual)} open / ${m2(open.required)} required)`,
+          ? 'Reported assumption; not enforced'
+          : `${openRatio.toFixed(2)} reported vs ${rules.openSpaceRatioMin.value} (${m2(openActual)} open)`,
       clause: rules.openSpaceRatioMin.clause,
     },
     {
       id: 'setbacks',
       label: 'Setbacks',
-      pass: insideSetbacks,
-      detail: insideSetbacks
-        ? 'Plate sits inside the setback footprint'
-        : 'No plate inside the setbacks',
-      clause: `Front ${rules.setbacksM.front.clause}`,
+      pass: verifiedSetback && insideSetbacks,
+      status: !verifiedSetback ? 'not-transcribed' : insideSetbacks ? 'pass' : 'fail',
+      detail: !verifiedSetback
+        ? 'Front setback for this road width or wall condition is not transcribed'
+        : insideSetbacks
+          ? 'Solid wall up to 15 m sits inside the verified setback footprint'
+          : 'No plate inside the verified setback footprint',
+      clause: `Side/rear ${rules.setbacksM.side.clause}; front ${rules.setbacksM.front.clause}`,
     },
     {
       id: 'plot-width',
       label: 'Plot width',
-      pass: envelope.minPlotWidthPass,
-      detail: `${envelope.minPlotWidthM.toFixed(1)} m / ${envelope.minPlotWidthRequiredM} m minimum`,
+      pass: false,
+      status: 'not-transcribed',
+      detail: `${envelope.minPlotWidthM.toFixed(1)} m; minimum plot width not transcribed`,
       clause: rules.minPlotWidthM.clause,
     },
     {
       id: 'road',
       label: 'Road reserve',
       pass:
-        buildingType === 'condo'
-          ? roadReserveWidthM + 1e-6 >= ILLUSTRATIVE_CONDO_ROAD_M
-          : true,
+        !envelope.highRise
+          ? false
+          : plate.gfaM2 > 30000
+            ? roadReserveWidthM + 1e-6 >= highRiseRoadThreshold
+            : false,
+      status: !envelope.highRise
+        ? 'not-applicable'
+        : plate.gfaM2 > 30000
+          ? roadReserveWidthM + 1e-6 >= highRiseRoadThreshold ? 'pass' : 'fail'
+          : 'not-transcribed',
       detail:
-        buildingType === 'condo'
-          ? `${roadReserveWidthM} m vs ${ILLUSTRATIVE_CONDO_ROAD_M} m illustrative minimum for อาคารชุด`
-          : `${roadReserveWidthM} m; no house road-width gate is configured`,
+        !envelope.highRise
+          ? 'Not applicable below the high-rise trigger'
+          : plate.gfaM2 > 30000
+            ? `${roadReserveWidthM} m vs ${highRiseRoadThreshold} m`
+            : `${roadReserveWidthM} m; connection to another road ≥ 10 m is not transcribed`,
       clause:
-        buildingType === 'condo'
-          ? 'MOCK — illustrative road-width gate for condo; not transcribed from MR 2556'
-          : 'MOCK — verify house road-width treatment from MR 2556',
+        rules.highRise.roadWidthUpTo30kM.clause,
     },
     {
       id: 'envelope-gfa',
       label: 'Envelope GFA',
-      pass: gfaMatch,
+      pass: false,
+      status: 'not-transcribed',
       detail: `${m2(plate.gfaM2)} vs envelope ${m2(envelope.totalFloorAreaM2)}`,
-      clause: 'Same floor area as the setback envelope, still inside FAR and height',
+      clause: 'Not transcribed as a legal pass/fail rule',
+    },
+    {
+      id: 'frontage',
+      label: 'High-rise frontage',
+      pass: envelope.highRise && envelope.frontageM >= rules.highRise.frontageM.value,
+      status: !envelope.highRise
+        ? 'not-applicable'
+        : envelope.frontageM >= rules.highRise.frontageM.value ? 'pass' : 'fail',
+      detail: !envelope.highRise
+        ? 'Not applicable below the high-rise trigger'
+        : `${envelope.frontageM.toFixed(1)} m vs ${rules.highRise.frontageM.value} m`,
+      clause: rules.highRise.frontageM.clause,
+    },
+    {
+      id: 'fire-road',
+      label: 'High-rise fire road',
+      pass: false,
+      status: envelope.highRise ? 'not-transcribed' : 'not-applicable',
+      detail: envelope.highRise
+        ? `${rules.highRise.fireRoadM.value} m unobstructed around the building; geometry not transcribed`
+        : 'Not applicable below the high-rise trigger',
+      clause: rules.highRise.fireRoadM.clause,
     },
   ]
 }

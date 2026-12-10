@@ -4,47 +4,147 @@
   "zoneNameTh": "ที่อยู่อาศัยหนาแน่นปานกลาง",
   "zoneNameEn": "Medium-density residential",
   "regulation": "กฎกระทรวงให้ใช้บังคับผังเมืองรวมกรุงเทพมหานคร พ.ศ. 2556",
-  "mock": true,
-  "sourceNote": "FAR 4:1 and OSR 7.5% are verified against the indexed Bangkok land-use summary; remaining fields require direct MR 2556 schedule transcription.",
+  "mock": false,
+  "subZone": {
+    "value": "ย.5-20",
+    "clause": "BMA map 1034.pdf; check the plot against the ย.6-30 block on On Nut Road by Khlong Phra Khanong.",
+    "status": "verified"
+  },
+  "effectiveDate": {
+    "value": "16 May 2556",
+    "clause": "MR 2556 Clause 1",
+    "status": "verified"
+  },
+  "boundaryNote": "Check zone for this plot near the ย.5-20 / ย.6-30 boundary. The On Nut Road block by Khlong Phra Khanong is ย.6-30.",
+  "heightPlane": {
+    "multiplier": 2,
+    "clause": "MR 55 Clauses 44–46 — height at any point ≤ 2 × horizontal distance to the opposite road boundary.",
+    "status": "verified"
+  },
+  "heightMeasurement": {
+    "value": "Road level or construction ground level to the highest part; for gable or hip roofs, to the top of the highest floor wall.",
+    "clause": "MR 55 Clause 44",
+    "status": "verified"
+  },
+  "highRise": {
+    "heightThresholdM": {
+      "value": 23,
+      "clause": "MR 33 Clause 1",
+      "status": "verified"
+    },
+    "floorAreaThresholdM2": {
+      "value": 10000,
+      "clause": "MR 33 Clause 1",
+      "status": "verified"
+    },
+    "roadWidthUpTo30kM": {
+      "value": 10,
+      "clause": "MR 33 Clause 2 — for total floor area ≤ 30,000 m², including connection to another road ≥ 10.00 m.",
+      "status": "verified"
+    },
+    "roadWidthAbove30kM": {
+      "value": 18,
+      "clause": "MR 33 Clause 2 — for total floor area above 30,000 m².",
+      "status": "verified"
+    },
+    "frontageM": {
+      "value": 12,
+      "clause": "MR 33 Clause 2",
+      "status": "verified"
+    },
+    "fireRoadM": {
+      "value": 6,
+      "clause": "MR 33 Clause 3",
+      "status": "verified"
+    },
+    "connectionRequired": {
+      "value": "Another road ≥ 10.00 m",
+      "clause": "MR 33 Clause 2",
+      "status": "verified"
+    }
+  },
+  "farBonusCap": {
+    "value": 4.8,
+    "clause": "Prototype assumption — secondary source; bonus formulas not applied.",
+    "status": "reported"
+  },
+  "residentialOpenSpace": {
+    "value": 0.3,
+    "clause": "Prototype assumption — plot open space for residential; not enforced as law.",
+    "status": "reported"
+  },
+  "reportedSetbacks": {
+    "frontRoad10to20Ratio": {
+      "value": 0.1,
+      "clause": "Prototype assumption — front setback = 1/10 of road width for roads 10–20 m; conflicts at exactly 20 m.",
+      "status": "reported"
+    },
+    "frontRoadOver20M": {
+      "value": 2,
+      "clause": "Prototype assumption — front setback for roads over 20 m.",
+      "status": "reported"
+    },
+    "sideRearOpeningsUpTo9M": {
+      "value": 2,
+      "clause": "Prototype assumption — side/rear setback for walls with openings at height ≤ 9 m.",
+      "status": "reported"
+    },
+    "sideRearOpenings9to23M": {
+      "value": 3,
+      "clause": "Prototype assumption — side/rear setback for walls with openings at height 9–23 m.",
+      "status": "reported"
+    }
+  },
+  "draftNote": "Draft 4th revision is not in force and is not applied.",
+  "sourceNote": "Verified sources: MR 2556, MR 55 Clauses 41 and 44–46 and Clause 50, MR 33 Clauses 1–3, and BMA map 1034.pdf. Secondary assumptions are reported only.",
   "allowedUses": [
     {
       "use": "condo",
       "labelTh": "อาคารชุด",
-      "clause": "MOCK — verify อาคารชุด permission and conditions against MR 2556 ข้อ 12 and บัญชีท้าย ย.5"
+      "clause": "MR 2556 — condo is permitted in ย.5 with conditions not transcribed.",
+      "status": "not-transcribed"
     }
   ],
   "farMax": {
     "value": 4.0,
-    "clause": "Verified summary: FAR ไม่เกิน 4:1 for ย.5; confirm against MR 2556 ข้อ 12 before submit"
+    "clause": "Secondary source, Clause 12 not checked.",
+    "status": "reported"
   },
   "openSpaceRatioMin": {
     "value": 0.075,
-    "clause": "Verified summary: OSRไม่น้อยกว่า 7.5% for ย.5; confirm calculation conditions against MR 2556 before submit"
+    "clause": "Secondary source, Clause 12 not checked.",
+    "status": "reported"
   },
   "heightMaxM": {
-    "value": 45,
-    "clause": "MOCK — transcribe the applicable height condition from MR 2556 for the selected Y5 parcel"
+    "value": null,
+    "clause": "Use the verified sloped height plane: 2 × horizontal distance to the opposite road boundary.",
+    "status": "verified"
   },
   "setbacksM": {
     "front": {
-      "value": 6,
-      "clause": "MOCK — transcribe the applicable front setback condition from MR 2556 for Y5"
+      "value": 3,
+      "clause": "MR 55 Clause 41 paragraph 1 — for a road under 6 m, from the road centreline.",
+      "status": "verified"
     },
     "side": {
-      "value": 2,
-      "clause": "MOCK — transcribe the applicable side setback condition from MR 2556 for Y5"
+      "value": 0.5,
+      "clause": "MR 55 Clause 50 — solid wall up to 15 m tall.",
+      "status": "verified"
     },
     "rear": {
-      "value": 2,
-      "clause": "MOCK — transcribe the applicable rear setback condition from MR 2556 for Y5"
+      "value": 0.5,
+      "clause": "MR 55 Clause 50 — solid wall up to 15 m tall.",
+      "status": "verified"
     }
   },
   "minPlotWidthM": {
-    "value": 6,
-    "clause": "MOCK — transcribe the applicable minimum plot width condition from MR 2556 for Y5"
+    "value": null,
+    "clause": "Not transcribed.",
+    "status": "not-transcribed"
   },
   "floorHeightM": {
-    "value": 3.0,
-    "clause": "MOCK — assumed floor-to-floor for massing (not a zoning clause)"
+    "value": 3.2,
+    "clause": "Prototype massing assumption; not a zoning clause.",
+    "status": "reported"
   }
 }

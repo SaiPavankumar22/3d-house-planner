@@ -1,6 +1,6 @@
 import type { Polygon } from 'geojson'
 
-export type BuildingType = 'condo' | 'house'
+export type BuildingType = 'condo' | 'house' | 'shop'
 
 export type FeasibilityInput = {
   plot: Polygon
@@ -27,6 +27,7 @@ export type CheckRow = {
   id: string
   label: string
   pass: boolean
+  status?: 'pass' | 'fail' | 'reported' | 'not-transcribed' | 'not-applicable'
   detail: string
   clause: string
 }
@@ -52,6 +53,7 @@ export type FeasibilityResult = {
   footprintAreaM2: number
   footprint2d: Polygon | null
   appliedFrontSetbackM: number
+  frontSetbackVerified: boolean
   appliedSideSetbackM: number
   appliedRearSetbackM: number
   heightLimitM: number
@@ -64,8 +66,10 @@ export type FeasibilityResult = {
   binding: 'far' | 'height' | 'both' | 'none' | 'setbacks'
   openSpace: OpenSpaceCheck
   minPlotWidthM: number
-  minPlotWidthRequiredM: number
+  minPlotWidthRequiredM: number | null
   minPlotWidthPass: boolean
+  frontageM: number
+  highRise: boolean
   envelope3d: { floorHeightM: number; maxHeightM: number }
   designs: [DesignOption, DesignOption]
 }

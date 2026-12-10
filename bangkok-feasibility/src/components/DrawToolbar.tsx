@@ -165,6 +165,7 @@ export function DrawToolbar({
         >
           <option value="condo">{t(language, 'condo')}</option>
           <option value="house">{t(language, 'house')}</option>
+          <option value="shop">{t(language, 'shop')}</option>
         </select>
       </label>
       <div className="toolbar-stats" aria-live="polite">

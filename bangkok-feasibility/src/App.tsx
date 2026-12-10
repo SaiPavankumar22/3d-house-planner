@@ -20,7 +20,7 @@ import { useFeasibility } from './hooks/useFeasibility'
 import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
 import { t, type Language } from './i18n'
-import type { BuildingLook } from './layers/buildingLooks'
+import type { BuildingLook, FrontEdge } from './layers/buildingLooks'
 import './App.css'
 
 function App() {
@@ -94,6 +94,21 @@ function App() {
   const result = useFeasibility(feasibilityInput, activeRules)
   const selectedDesign =
     result?.designs.find((design) => design.id === designId) ?? result?.designs[0] ?? null
+  const designFrontEdge = useMemo<FrontEdge>(() => {
+    const ring = plot?.coordinates[0]
+    if (!ring || ring.length < 4) return null
+    const count = ring.length - 1
+    const index = (((frontEdgeIndex ?? 0) % count) + count) % count
+    return [ring[index], ring[index + 1]]
+  }, [plot, frontEdgeIndex])
+  const changeBuildingType = useCallback((type: BuildingType) => {
+    setBuildingType(type)
+    setBuildingLook(type === 'condo' ? 'apartment' : type === 'house' ? 'house' : 'shophouse')
+  }, [])
+  const changeBuildingLook = useCallback((look: BuildingLook) => {
+    setBuildingLook(look)
+    setBuildingType(look === 'apartment' ? 'condo' : look === 'house' ? 'house' : 'shop')
+  }, [])
 
   const onPlotChange = useCallback((next: Polygon | null, nextArea: number | null) => {
     setPlot(next)
@@ -146,13 +161,13 @@ function App() {
         cameraPreset={cameraPreset}
         onCameraPresetChange={setCameraPreset}
         buildingLook={buildingLook}
-        onBuildingLookChange={setBuildingLook}
+        onBuildingLookChange={changeBuildingLook}
         buildingHeightM={buildingHeightM ?? result?.selectedHeightM ?? 3}
         heightCapM={activeRules?.heightMaxM.value ?? null}
         floorHeightM={result?.floorHeightM ?? activeRules?.floorHeightM?.value ?? 3}
         onBuildingHeightChange={setBuildingHeightM}
         buildingType={buildingType}
-        onBuildingTypeChange={setBuildingType}
+        onBuildingTypeChange={changeBuildingType}
         hasPlot={plot != null}
         areaM2={areaM2}
         frontEdgeIndex={frontEdgeIndex}
@@ -174,6 +189,7 @@ function App() {
               viewMode={viewMode}
               cameraPreset={cameraPreset}
               buildingLook={buildingLook}
+              designFrontEdge={designFrontEdge}
               onContextStatus={setContextStatus}
               toolMode={toolMode}
               frontEdgeIndex={frontEdgeIndex}

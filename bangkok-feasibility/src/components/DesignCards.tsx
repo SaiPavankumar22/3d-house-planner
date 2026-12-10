@@ -22,6 +22,16 @@ function checkLabel(id: string, language: Language, fallback: string): string {
   return labels[id] ?? fallback
 }
 
+function statusLabel(
+  status: NonNullable<DesignOption['checklist'][number]['status']> | undefined,
+  language: Language,
+): string {
+  if (status === 'reported') return t(language, 'reportedNotVerified')
+  if (status === 'not-transcribed') return t(language, 'notTranscribed')
+  if (status === 'not-applicable') return t(language, 'notApplicable')
+  return status === 'pass' ? t(language, 'pass') : t(language, 'fail')
+}
+
 export function DesignCards({ designs, selectedId, onSelect, language }: DesignCardsProps) {
   if (!designs) {
     return (
@@ -106,9 +116,12 @@ export function DesignCards({ designs, selectedId, onSelect, language }: DesignC
             </dl>
             <ul className="checklist">
               {design.checklist.map((row) => (
-                <li key={row.id} className={row.pass ? 'check pass' : 'check fail'}>
+                <li
+                  key={row.id}
+                  className={row.pass ? 'check pass' : row.status === 'reported' || row.status === 'not-transcribed' || row.status === 'not-applicable' ? 'check reported' : 'check fail'}
+                >
                   <span className="check-mark">
-                    {row.pass ? t(language, 'pass') : t(language, 'fail')}
+                    {statusLabel(row.status, language)}
                   </span>
                   <span>
                     <strong>{checkLabel(row.id, language, row.label)}</strong>

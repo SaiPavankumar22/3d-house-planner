@@ -12,6 +12,8 @@ import {
   DirectionalLight,
   ExtrudeGeometry,
   Group,
+  HemisphereLight,
+  LineSegments,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -20,12 +22,14 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import { createBuildingLook, type BuildingLook } from './buildingLooks'
+import { normalizePolygonWinding } from '../geo/polygonGeometry'
+import { createBuildingLook, type BuildingLook, type FrontEdge } from './buildingLooks'
 
 export type EnvelopeLayerHandle = CustomLayerInterface & {
   setEnvelope: (footprint: Polygon | null, heightM: number) => void
   setDesign: (footprint: Polygon | null, heightM: number, color: string) => void
   setLook: (look: BuildingLook) => void
+  setFrontEdge: (edge: FrontEdge) => void
   setViewMode: (mode: ViewMode) => void
 }
 
@@ -47,19 +51,33 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
   let designMesh: Group | null = null
   let originLng = map.getCenter().lng
   let originLat = map.getCenter().lat
+  let designOriginLng = originLng
+  let designOriginLat = originLat
   let pendingFootprint: Polygon | null = null
   let pendingHeight = 0
   let pendingDesign: Polygon | null = null
   let pendingDesignHeight = 0
   let pendingDesignColor = '#1d6f5c'
   let pendingLook: BuildingLook = 'apartment'
+  let pendingFrontEdge: FrontEdge = null
   let pendingViewMode: ViewMode = 'massing'
   let added = false
 
-  scene.add(new AmbientLight(0xffffff, 0.65))
-  const sun = new DirectionalLight(0xffffff, 1.05)
-  sun.position.set(30, -50, 80)
+  scene.add(new AmbientLight(0xffffff, 0.4))
+  scene.add(new HemisphereLight(0xf2f7ff, 0x5d665f, 0.5))
+  const sun = new DirectionalLight(0xfff3dc, 1.7)
+  sun.position.set(60, -40, 70)
   scene.add(sun)
+  const fill = new DirectionalLight(0xcfe3ff, 0.55)
+  fill.position.set(-50, 60, 30)
+  scene.add(fill)
+
+  const positionDesign = () => {
+    if (!designMesh) return
+    const metersPerDegLng = 111320 * Math.cos((originLat * Math.PI) / 180)
+    designMesh.position.x = (designOriginLng - originLng) * metersPerDegLng
+    designMesh.position.y = (designOriginLat - originLat) * M_PER_DEG_LAT
+  }
 
   const apply = () => {
     if (!added) return
@@ -84,8 +102,10 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
     originLng = built.originLng
     originLat = built.originLat
     mesh = built.mesh
+    mesh.position.z = 0.1
     mesh.visible = pendingViewMode !== 'massing'
     scene.add(mesh)
+    positionDesign()
     map.triggerRepaint()
   }
 
@@ -105,14 +125,18 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       pendingDesignHeight,
       pendingDesignColor,
       pendingLook,
+      pendingFrontEdge,
     )
     if (!built) {
       map.triggerRepaint()
       return
     }
     designMesh = built.group
+    designOriginLng = built.originLng
+    designOriginLat = built.originLat
     designMesh.visible = pendingViewMode !== 'envelope'
     scene.add(designMesh)
+    positionDesign()
     map.triggerRepaint()
   }
 
@@ -125,6 +149,7 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
         canvas: map.getCanvas(),
         context: gl,
         antialias: true,
+        logarithmicDepthBuffer: true,
       })
       renderer.autoClear = false
       added = true
@@ -161,6 +186,10 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       pendingLook = look
       applyDesign()
     },
+    setFrontEdge(edge) {
+      pendingFrontEdge = edge
+      applyDesign()
+    },
     setViewMode(mode) {
       pendingViewMode = mode
       if (mesh) mesh.visible = mode !== 'massing'
@@ -194,7 +223,8 @@ function buildExtrusion(
   opacity: number,
   lateralScale = 1,
 ): { mesh: Mesh; originLng: number; originLat: number } | null {
-  const ring = openRing(polygon.coordinates[0] ?? [])
+  const normalized = normalizePolygonWinding(polygon)
+  const ring = openRing(normalized.coordinates[0] ?? [])
   if (ring.length < 3) return null
 
   let originLng = 0
@@ -228,7 +258,7 @@ function buildExtrusion(
 
 function disposeObject(object: Group): void {
   object.traverse((child) => {
-    if (!(child instanceof Mesh)) return
+    if (!(child instanceof Mesh) && !(child instanceof LineSegments)) return
     child.geometry.dispose()
     const materials = Array.isArray(child.material) ? child.material : [child.material]
     materials.forEach((material) => material.dispose())

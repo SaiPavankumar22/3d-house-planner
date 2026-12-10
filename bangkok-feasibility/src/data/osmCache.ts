@@ -1,4 +1,5 @@
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
+import { booleanIntersects } from '@turf/turf'
 
 export type ViewBBox = {
   west: number
@@ -151,4 +152,15 @@ function buildingHeightM(tags: Record<string, string> | undefined): {
 
 export function emptyBuildings(): FeatureCollection<Polygon> {
   return empty
+}
+
+export function excludeBuildingsInsidePlot(
+  buildings: FeatureCollection<Polygon>,
+  plot: Polygon | null,
+): FeatureCollection<Polygon> {
+  if (!plot) return buildings
+  return {
+    type: 'FeatureCollection',
+    features: buildings.features.filter((building) => !booleanIntersects(building, plot)),
+  }
 }

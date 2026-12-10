@@ -8,7 +8,7 @@ import {
   TerraDrawSelectMode,
 } from 'terra-draw'
 import { TerraDrawMapLibreGLAdapter } from 'terra-draw-maplibre-gl-adapter'
-import type { Feature, Polygon } from 'geojson'
+import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { StudyAreaBounds } from '../types/rules'
 import type { LupFeatureCollection } from '../types/zone'
 import {
@@ -17,9 +17,14 @@ import {
   plotAreaM2,
   ringEdgeCount,
 } from '../geo/plotMetrics'
-import { centerInsideCache, emptyBuildings, loadOsmBuildings } from '../data/osmCache'
+import {
+  centerInsideCache,
+  emptyBuildings,
+  excludeBuildingsInsidePlot,
+  loadOsmBuildings,
+} from '../data/osmCache'
 import { createEnvelopeLayer, type EnvelopeLayerHandle } from '../layers/threeEnvelope'
-import type { BuildingLook } from '../layers/buildingLooks'
+import type { BuildingLook, FrontEdge } from '../layers/buildingLooks'
 
 export type ContextStatus = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -38,6 +43,7 @@ type MapViewProps = {
   viewMode: ViewMode
   cameraPreset: CameraPreset
   buildingLook: BuildingLook
+  designFrontEdge: FrontEdge
   onContextStatus?: (status: ContextStatus) => void
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
@@ -56,6 +62,7 @@ const LUP_FILL = 'lup-zone-fill'
 const LUP_LINE = 'lup-zone-line'
 const OSM_SOURCE = 'osm-buildings'
 const OSM_LAYER = 'osm-buildings-extrusion'
+const OSM_LINE_LAYER = 'osm-buildings-outline'
 
 /** OpenFreeMap — free vector tiles, no API key. */
 const FREE_STYLE = 'https://tiles.openfreemap.org/styles/bright'
@@ -71,6 +78,7 @@ export function MapView({
   viewMode,
   cameraPreset,
   buildingLook,
+  designFrontEdge,
   onContextStatus,
   toolMode,
   frontEdgeIndex,
@@ -86,6 +94,7 @@ export function MapView({
   const onPlotChangeRef = useRef(onPlotChange)
   const onFrontEdgeChangeRef = useRef(onFrontEdgeChange)
   const lupRef = useRef(lup)
+  const osmDataRef = useRef<FeatureCollection<Polygon>>(emptyBuildings())
   const envelopeRef = useRef<EnvelopeLayerHandle | null>(null)
   const onContextStatusRef = useRef(onContextStatus)
 
@@ -121,8 +130,12 @@ export function MapView({
     const draw = new TerraDraw({
       adapter: new TerraDrawMapLibreGLAdapter({ map }),
       modes: [
-        new TerraDrawPolygonMode(),
+        // Keep the drawn plot as an outline so it never washes out the 3D building.
+        new TerraDrawPolygonMode({
+          styles: { fillColor: '#2f8fe0', fillOpacity: 0.03, outlineColor: '#2f8fe0', outlineWidth: 3 },
+        }),
         new TerraDrawSelectMode({
+          styles: { selectedPolygonFillOpacity: 0.03, selectedPolygonOutlineColor: '#2f8fe0' },
           flags: {
             polygon: {
               feature: {
@@ -162,7 +175,8 @@ export function MapView({
           if (requestId !== contextRequest) return
           const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
           if (!source) return
-          source.setData(data)
+          osmDataRef.current = data
+          source.setData(excludeBuildingsInsidePlot(data, plotRef.current))
           onContextStatusRef.current?.('ready')
         })
         .catch(() => {
@@ -194,6 +208,7 @@ export function MapView({
       if (styleReady) return
       styleReady = true
       onContextStatusRef.current?.('loading')
+      hideBasemapBuildingLayers(map)
       map.addSource(LUP_SOURCE, {
         type: 'geojson',
         data: lupRef.current ?? { type: 'FeatureCollection', features: [] },
@@ -255,10 +270,30 @@ export function MapView({
         type: 'fill-extrusion',
         source: OSM_SOURCE,
         paint: {
-          'fill-extrusion-color': '#d5d0c6',
+          'fill-extrusion-color': [
+            'interpolate',
+            ['linear'],
+            ['coalesce', ['get', 'height'], 10],
+            0,
+            '#d8d6cc',
+            12,
+            '#bbbcb4',
+            60,
+            '#858a84',
+          ],
           'fill-extrusion-height': ['coalesce', ['get', 'height'], 10],
           'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 1,
+          'fill-extrusion-opacity': 0.9,
+        },
+      })
+      map.addLayer({
+        id: OSM_LINE_LAYER,
+        type: 'line',
+        source: OSM_SOURCE,
+        paint: {
+          'line-color': '#70766f',
+          'line-width': 0.7,
+          'line-opacity': 0.58,
         },
       })
 
@@ -289,6 +324,22 @@ export function MapView({
 
       draw.start()
       draw.setMode('polygon')
+
+      if (import.meta.env.DEV) {
+        // Dev-only helper for scripted visual checks: window.__drawPlot(ring)
+        ;(window as unknown as { __drawPlot?: (ring: [number, number][]) => void }).__drawPlot = (ring) => {
+          const ids = draw.getSnapshot().map((f) => f.id).filter(Boolean) as (string | number)[]
+          if (ids.length) draw.removeFeatures(ids)
+          draw.addFeatures([
+            {
+              type: 'Feature',
+              properties: { mode: 'polygon' },
+              geometry: { type: 'Polygon', coordinates: [[...ring, ring[0]]] },
+            },
+          ])
+          syncPlotFromSnapshot()
+        }
+      }
 
       onDrawReady?.({
         clear: () => {
@@ -378,6 +429,14 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
+    const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
+    if (!source) return
+    source.setData(excludeBuildingsInsidePlot(osmDataRef.current, footprint))
+  }, [footprint])
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
     const source = map.getSource(LUP_SOURCE) as GeoJSONSource | undefined
     if (!source) return
     source.setData(lup ?? { type: 'FeatureCollection', features: [] })
@@ -390,6 +449,10 @@ export function MapView({
   useEffect(() => {
     envelopeRef.current?.setDesign(designFootprint, designHeightM, designColor)
   }, [designFootprint, designHeightM, designColor])
+
+  useEffect(() => {
+    envelopeRef.current?.setFrontEdge(designFrontEdge)
+  }, [designFrontEdge])
 
   useEffect(() => {
     envelopeRef.current?.setLook(buildingLook)
@@ -408,8 +471,18 @@ export function MapView({
       front: { pitch: 45, bearing: 0 },
       side: { pitch: 45, bearing: 90 },
     }
+    const plot = plotRef.current
+    const ring = plot?.coordinates[0] ?? []
+    const target =
+      ring.length > 2
+        ? ([
+            ring.reduce((sum, point) => sum + point[0], 0) / ring.length,
+            ring.reduce((sum, point) => sum + point[1], 0) / ring.length,
+          ] as [number, number])
+        : null
     map.easeTo({
       ...camera[cameraPreset],
+      ...(target ? { center: target, zoom: Math.max(map.getZoom(), 18.3) } : {}),
       duration: 700,
       easing: (value) => value * (2 - value),
     })
@@ -441,4 +514,14 @@ function updateFrontEdgeLayer(
     type: 'FeatureCollection',
     features: feature ? [feature] : [],
   })
+}
+
+function hideBasemapBuildingLayers(map: Map): void {
+  for (const layer of map.getStyle().layers ?? []) {
+    const id = layer.id.toLowerCase()
+    const isBuilding =
+      id.includes('building') ||
+      (layer.type === 'fill-extrusion' && typeof layer.source === 'string')
+    if (isBuilding) map.setLayoutProperty(layer.id, 'visibility', 'none')
+  }
 }

@@ -36,16 +36,37 @@ const rules: ZoneRules = {
   zoneNameEn: 'Medium-density residential',
   regulation: 'mock',
   allowedUses: [{ use: 'condo', clause: 'mock' }],
-  farMax: { value: 4, clause: 'verified summary' },
-  openSpaceRatioMin: { value: 0.075, clause: 'verified summary' },
-  heightMaxM: { value: 45, clause: 'mock' },
-  setbacksM: {
-    front: { value: 6, clause: 'mock' },
-    side: { value: 2, clause: 'mock' },
-    rear: { value: 2, clause: 'mock' },
+  farMax: { value: 4, clause: 'secondary source', status: 'reported' },
+  openSpaceRatioMin: { value: 0.075, clause: 'secondary source', status: 'reported' },
+  heightMaxM: { value: null, clause: 'height plane', status: 'verified' },
+  subZone: { value: 'ย.5-20', clause: 'BMA map 1034.pdf', status: 'verified' },
+  effectiveDate: { value: '16 May 2556', clause: 'MR 2556 Clause 1', status: 'verified' },
+  boundaryNote: 'Check zone boundary',
+  heightPlane: { multiplier: 2, clause: 'MR 55 Clauses 44–46', status: 'verified' },
+  highRise: {
+    heightThresholdM: { value: 23, clause: 'MR 33 Clause 1', status: 'verified' },
+    floorAreaThresholdM2: { value: 10000, clause: 'MR 33 Clause 1', status: 'verified' },
+    roadWidthUpTo30kM: { value: 10, clause: 'MR 33 Clause 2', status: 'verified' },
+    roadWidthAbove30kM: { value: 18, clause: 'MR 33 Clause 2', status: 'verified' },
+    frontageM: { value: 12, clause: 'MR 33 Clause 2', status: 'verified' },
+    fireRoadM: { value: 6, clause: 'MR 33 Clause 3', status: 'verified' },
+    connectionRequired: { value: 'another road ≥ 10 m', clause: 'MR 33 Clause 2', status: 'verified' },
   },
-  minPlotWidthM: { value: 6, clause: 'mock' },
-  floorHeightM: { value: 3, clause: 'mock' },
+  farBonusCap: { value: 4.8, clause: 'reported', status: 'reported' },
+  residentialOpenSpace: { value: 0.3, clause: 'reported', status: 'reported' },
+  reportedSetbacks: {
+    frontRoad10to20Ratio: { value: 0.1, clause: 'reported', status: 'reported' },
+    frontRoadOver20M: { value: 2, clause: 'reported', status: 'reported' },
+    sideRearOpeningsUpTo9M: { value: 2, clause: 'reported', status: 'reported' },
+    sideRearOpenings9to23M: { value: 3, clause: 'reported', status: 'reported' },
+  },
+  setbacksM: {
+    front: { value: 3, clause: 'MR 55 Clause 41', status: 'verified' },
+    side: { value: 0.5, clause: 'MR 55 Clause 50', status: 'verified' },
+    rear: { value: 0.5, clause: 'MR 55 Clause 50', status: 'verified' },
+  },
+  minPlotWidthM: { value: null, clause: 'not transcribed', status: 'not-transcribed' },
+  floorHeightM: { value: 3.2, clause: 'massing assumption', status: 'reported' },
 }
 
 const a = runFeasibility(
@@ -56,8 +77,11 @@ const b = runFeasibility(
   { plot, frontEdgeIndex: 0, roadReserveWidthM: 20, buildingType: 'condo', zoneCode: 'Y5' },
   rules,
 )
-assert(b.footprintAreaM2 < a.footprintAreaM2, 'road width 20 should shrink envelope vs 8')
-assert(b.appliedFrontSetbackM > a.appliedFrontSetbackM, 'front setback should increase with road width')
+assert(
+  Math.abs(b.footprintAreaM2 - a.footprintAreaM2) < 1e-6,
+  'reported front setbacks must not alter the verified envelope',
+)
+assert(!a.frontSetbackVerified && !b.frontSetbackVerified, 'front setback must remain untranscribed for these road widths')
 assert(a.floorCount > 0, 'expected at least one floor')
 assert(a.totalFloorAreaM2 <= a.gfaMaxM2 + 1e-6, 'GFA stays within FAR')
 
@@ -72,12 +96,12 @@ assert(slab.checklist.length === tower.checklist.length && slab.checklist.length
 assert(slab.checklist.every((row, i) => row.id === tower.checklist[i].id), 'checklist ids match')
 const slabFar = slab.checklist.find((row) => row.id === 'far')
 const slabOpen = slab.checklist.find((row) => row.id === 'open-space')
-assert(slabFar?.pass === true, 'slab FAR row should pass')
-assert(slabOpen?.pass === a.openSpace.pass, 'slab open-space row matches the envelope')
+assert(slabFar?.pass === false && slabFar.status === 'reported', 'slab FAR must be reported, not pass')
+assert(slabOpen?.pass === false && slabOpen.status === 'reported', 'slab open space must be reported, not pass')
 const road8 = slab.checklist.find((row) => row.id === 'road')
 const road20 = b.designs[0].checklist.find((row) => row.id === 'road')
-assert(road8?.pass === false, '8 m road fails the illustrative condo gate')
-assert(road20?.pass === true, '20 m road passes the illustrative condo gate')
+assert(road8?.pass === false && road8.status === 'not-applicable', '8 m road is not a high-rise check')
+assert(road20?.pass === false && road20.status === 'not-applicable', '20 m road is not a high-rise check')
 console.log(
   JSON.stringify(
     {
