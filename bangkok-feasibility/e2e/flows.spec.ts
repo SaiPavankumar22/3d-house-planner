@@ -64,9 +64,10 @@ test('English flow: results, view modes, building type, road width, clear', asyn
   await page.getByLabel('Building type').selectOption({ index: 0 })
 
   // Road width and height sliders accept input without breaking.
-  await page.getByLabel(/^Road width/).fill('4')
-  await page.getByLabel(/^Road width/).fill('24')
-  await page.getByLabel(/^Building height/).fill('3')
+  await page.locator('#road-width').fill('4')
+  await page.locator('#road-width').fill('24')
+  await page.locator('#building-height').fill('3')
+  await expect(page.locator('#building-height')).toHaveValue('3')
   await expect(page.locator('.building-height strong')).toContainText('3 Floors')
 
   // Plot clear resets to the empty state.

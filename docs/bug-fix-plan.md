@@ -66,7 +66,8 @@ Verification gate after every phase: `npm run lint`, `npm run build`, `npm test`
 - L4: individual `@turf/*` imports; the three.js layer is a lazy chunk (about 580 kB) loaded on first map ready, with the latest props replayed once it arrives.
 - L5: `excludeBuildingsInsidePlot` pre-filters by bounding box; the exclusion effect is debounced by 80 ms.
 - L6: Vitest suite in `src/engine/engine.test.ts` (16 tests), Playwright smoke test in `e2e/smoke.spec.ts` (draw, pick edge, Thai toggle, no page errors), CI in `.github/workflows/ci.yml` (lint, test, build, then e2e).
-- Still open: the main chunk is about 1.6 MB (maplibre-gl dominates) and Overpass loading is untested against live data in CI.
+- Static OSM follow-up: `public/data/osm-onnut-buildings.geojson` contains 4,212 building footprints and `public/data/osm-onnut-roads.geojson` contains 729 road segments. The app loads buildings from the extract first and uses one `overpass-api.de` request only if the extract fails. Estimated heights use levels × 3 m, otherwise 10 m, and are labelled estimated. The extract script is `scripts/extract-osm.ts`.
+- Still open: the main chunk is about 1.6 MB (maplibre-gl dominates), roads are extracted but not yet used for automatic frontage detection, and the live Overpass fallback may fail on networks that rate-limit or ban clients.
 
 ## Order of work
 

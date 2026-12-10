@@ -16,3 +16,19 @@ npm-debug.log*
 .DS_Store
 .idea/
 *.sw?
+
+# Local application/submission artifacts
+submit.md
+submit-notes.md
+submission*.docx
+~$*.docx
+build_submission_docx.py
+
+# Test and coverage output
+bangkok-feasibility/test-results/
+bangkok-feasibility/playwright-report/
+bangkok-feasibility/coverage/
+
+# TypeScript/Vite caches
+*.tsbuildinfo
+.vite/
