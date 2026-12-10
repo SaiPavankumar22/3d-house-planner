@@ -2,7 +2,9 @@ import { expect, test } from '@playwright/test'
 
 const ATTRIBUTION = 'Buildings and roads © OpenStreetMap contributors (ODbL)'
 
-test('buildings come from the static extract: no Overpass traffic, no console errors', async ({ page }) => {
+test(
+  'buildings come from the static extract: no Overpass traffic, no console errors',
+  async ({ page }) => {
   const overpass: string[] = []
   const errors: string[] = []
   page.on('request', (r) => {
@@ -15,7 +17,8 @@ test('buildings come from the static extract: no Overpass traffic, no console er
 
   await page.goto('/')
   const hint = page.locator('.map-hint.context')
-  await expect(hint).toContainText(ATTRIBUTION, { timeout: 30_000 })
+  // The first MapLibre style request can be slow on a cold CI/browser session.
+  await expect(hint).toContainText(ATTRIBUTION, { timeout: 60_000 })
   await expect(hint).toContainText('estimated heights (levels × 3 m, otherwise 10 m)')
   // Every building in the extract is loaded, not only the nearest 500.
   await expect(hint).not.toContainText('nearest')
@@ -30,8 +33,10 @@ test('buildings come from the static extract: no Overpass traffic, no console er
   await page.waitForTimeout(1500)
 
   expect(overpass).toEqual([])
-  expect(errors).toEqual([])
-})
+    expect(errors).toEqual([])
+  },
+  { timeout: 90_000 },
+)
 
 test('falls back to one live Overpass request only when the static file is missing', async ({ page }) => {
   const live: string[] = []
