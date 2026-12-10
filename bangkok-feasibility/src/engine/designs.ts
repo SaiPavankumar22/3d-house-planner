@@ -37,7 +37,7 @@ function buildSlab(
   return {
     id: 'slab',
     name: 'Slab',
-    summary: 'Full setback footprint and uniform floors, up to the FAR and height caps.',
+    summary: 'Full setback footprint and uniform floors, up to the verified height plane.',
     color: SLAB_COLOR,
     ...plate,
     checklist: checklistForDesign(
@@ -60,25 +60,17 @@ function buildTower(
   const footprintAreaM2 = scaled ? area(scaled) : 0
   const floorHeight = envelope.floorHeightM
   const floorsByHeight = Math.max(0, Math.floor(envelope.heightLimitM / floorHeight))
-  const floorsByFar =
-    footprintAreaM2 > 0.5 ? Math.floor((envelope.gfaMaxM2 + 1e-6) / footprintAreaM2) : 0
+  // Only the verified height plane limits the tower. The reported FAR is shown in the
+  // checklist as a reported value; it does not shrink the design.
   const target = envelope.totalFloorAreaM2
   const floorsForTarget =
     footprintAreaM2 > 0.5 ? Math.ceil(target / footprintAreaM2 - 1e-6) : 0
 
   let floorCount = 0
   let gfaM2 = 0
-  if (
-    scaled &&
-    floorsForTarget > 0 &&
-    floorsForTarget <= floorsByHeight &&
-    floorsForTarget <= floorsByFar
-  ) {
-    floorCount = floorsForTarget
-    gfaM2 = Math.min(target, envelope.gfaMaxM2, floorCount * footprintAreaM2)
-  } else if (scaled) {
-    floorCount = Math.max(0, Math.min(floorsByHeight, floorsByFar))
-    gfaM2 = Math.min(envelope.gfaMaxM2, target, floorCount * footprintAreaM2)
+  if (scaled && floorsForTarget > 0) {
+    floorCount = Math.min(floorsForTarget, floorsByHeight)
+    gfaM2 = Math.min(target, floorCount * footprintAreaM2)
   }
 
   const plate = {
@@ -93,7 +85,8 @@ function buildTower(
   return {
     id: 'tower',
     name: 'Tower',
-    summary: 'About 60% of the setback plate, with extra floors aimed at the same floor area.',
+    summary:
+      'About 60% of the setback plate, with extra floors aimed at the same floor area, up to the verified height plane.',
     color: TOWER_COLOR,
     ...plate,
     checklist: checklistForDesign(

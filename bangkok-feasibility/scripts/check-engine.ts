@@ -2,6 +2,7 @@ import { area } from '@turf/turf'
 import type { Polygon } from 'geojson'
 import { footprintAfterSetbacks } from '../src/engine/setbacks.ts'
 import { runFeasibility } from '../src/engine/runFeasibility.ts'
+import { edgeCoords, rematchFrontEdge } from '../src/geo/plotMetrics.ts'
 import { lookupZoneFromPlot } from '../src/engine/zoneLookup.ts'
 import type { ZoneRules } from '../src/types/rules.ts'
 import type { LupFeatureCollection } from '../src/types/zone.ts'
@@ -85,7 +86,8 @@ assert(
 )
 assert(!a.frontSetbackVerified && !b.frontSetbackVerified, 'front setback must remain untranscribed for these road widths')
 assert(a.floorCount > 0, 'expected at least one floor')
-assert(a.totalFloorAreaM2 <= a.gfaMaxM2 + 1e-6, 'GFA stays within FAR')
+// The reported FAR does not shrink the verified default; it is reported beside it.
+assert(a.floorCount * a.floorHeightM <= a.heightLimitM + 1e-6, 'default floors stay under the height plane')
 
 const [slab, tower] = a.designs
 assert(slab.id === 'slab' && tower.id === 'tower', 'design order is slab then tower')
@@ -93,7 +95,12 @@ assert(tower.footprintAreaM2 < slab.footprintAreaM2 * 0.75, 'tower plate is abou
 assert(tower.footprintAreaM2 > slab.footprintAreaM2 * 0.45, 'tower plate did not collapse')
 assert(tower.floorCount >= slab.floorCount, 'tower uses at least as many floors as the slab')
 assert(tower.heightM <= a.heightLimitM + 1e-6, 'tower stays under the height cap')
-assert(slab.gfaM2 <= a.gfaMaxM2 + 1e-6 && tower.gfaM2 <= a.gfaMaxM2 + 1e-6, 'both designs stay inside FAR')
+assert(slab.heightM <= a.heightLimitM + 1e-6, 'slab stays under the verified height plane')
+assert(
+  Math.abs(a.achievableHeightM - Math.floor(a.heightLimitM / a.floorHeightM) * a.floorHeightM) < 1e-6,
+  'default height comes from the verified height plane, not the reported FAR',
+)
+assert(a.farLimitedHeightM <= a.achievableHeightM + 1e-6, 'FAR-limited height is shown separately and never exceeds it')
 assert(slab.checklist.length === tower.checklist.length && slab.checklist.length >= 8, 'both checklists share the same rows')
 assert(slab.checklist.every((row, i) => row.id === tower.checklist[i].id), 'checklist ids match')
 const slabFar = slab.checklist.find((row) => row.id === 'far')
@@ -103,7 +110,10 @@ assert(slabOpen?.pass === false && slabOpen.status === 'reported', 'slab open sp
 const road8 = slab.checklist.find((row) => row.id === 'road')
 const road20 = b.designs[0].checklist.find((row) => row.id === 'road')
 assert(road8?.pass === false && road8.status === 'not-applicable', '8 m road is not a high-rise check')
-assert(road20?.pass === false && road20.status === 'not-applicable', '20 m road is not a high-rise check')
+// A 20 m road lets the verified height plane reach the 23 m high-rise trigger, so the
+// high-rise road check applies; its connection condition is not transcribed, so never PASS.
+assert(b.highRise, '20 m road default height reaches the high-rise trigger')
+assert(road20?.pass === false && road20.status === 'not-transcribed', '20 m road high-rise check is not transcribed')
 
 // Regression: reported / not-transcribed / not-applicable rows are never PASS or FAIL.
 for (const design of a.designs) {
@@ -169,6 +179,18 @@ const straddle: Polygon = {
 }
 const straddleResult = lookupZoneFromPlot(straddle, lup)
 assert(straddleResult.boundary?.splitPlot === true, 'plot partly outside the loaded zones is a split plot')
+
+// Regression: the chosen road edge follows plot edits and is dropped when it no longer matches.
+const ring = plot.coordinates[0]
+const roadEdge = edgeCoords(ring, 0)!
+assert(rematchFrontEdge(ring, roadEdge)?.index === 0, 'unchanged plot keeps the road edge')
+const withVertex = [ring[0], [100.6052, 13.705], ring[1], ring[2], ring[3], ring[4]]
+const split = rematchFrontEdge(withVertex, roadEdge)
+assert(split != null && split.index <= 1, 'adding a vertex on the road edge keeps a road-edge half')
+const nudged = [[ring[0][0], ring[0][1]], [ring[1][0], ring[1][1] + 0.00002], ring[2], ring[3], ring[4]]
+assert(rematchFrontEdge(nudged, roadEdge)?.index === 0, 'small vertex drag keeps the road edge')
+const gone = [ring[2], ring[3], [ring[3][0] + 0.001, ring[3][1] + 0.001], ring[2]]
+assert(rematchFrontEdge(gone, roadEdge) == null, 'road edge is dropped when nothing matches')
 
 console.log(
   JSON.stringify(

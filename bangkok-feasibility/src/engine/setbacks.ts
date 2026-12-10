@@ -249,19 +249,19 @@ export function minAxisWidthM(polygon: Polygon): number {
 }
 
 /**
- * Verified MR 55 sloped height plane. The selected front edge is treated as
- * the road edge; the road reserve is the distance to the opposite boundary.
+ * Verified MR 55 Clauses 44-46 sloped height plane: at any point the building
+ * height may not exceed 2 x the horizontal distance to the opposite road boundary.
+ * The chosen front edge is the road edge and `roadWidthM` is the road reserve, so the
+ * distance to the opposite boundary at a point is `roadWidthM + depth into the plot`.
+ * Returns the plane height (m) at any lng/lat, or null if the plot is invalid.
  */
-export function heightPlaneLimitM(
+export function createHeightPlane(
   plot: Polygon,
-  footprint: Polygon | null,
   frontEdgeIndex: number,
   roadWidthM: number,
-): number {
-  if (!footprint) return 0
+): ((lng: number, lat: number) => number) | null {
   const source = openRing(plot.coordinates[0] ?? [])
-  const built = openRing(footprint.coordinates[0] ?? [])
-  if (source.length < 3 || built.length < 3) return 0
+  if (source.length < 3) return null
   const origin = ringOrigin(source)
   const local = source.map((point) => toLocal(point[0], point[1], origin.lng, origin.lat))
   const normalized = ccwRingWithFront(local, frontEdgeIndex)
@@ -272,12 +272,27 @@ export function heightPlaneLimitM(
   const dy = b.y - a.y
   const length = Math.hypot(dx, dy) || 1
   const inward = { x: -dy / length, y: dx / length }
-  const builtLocal = built.map((point) => toLocal(point[0], point[1], origin.lng, origin.lat))
-  const minimumDistance = Math.min(
-    ...builtLocal.map((point) => {
-      const inwardDistance = (point.x - a.x) * inward.x + (point.y - a.y) * inward.y
-      return Math.max(0, roadWidthM + inwardDistance)
-    }),
-  )
-  return Math.max(0, 2 * minimumDistance)
+  return (lng, lat) => {
+    const point = toLocal(lng, lat, origin.lng, origin.lat)
+    const depth = (point.x - a.x) * inward.x + (point.y - a.y) * inward.y
+    return 2 * Math.max(0, roadWidthM + depth)
+  }
+}
+
+/**
+ * Highest uniform-height building the plane allows on this footprint: the plane at the
+ * footprint corner nearest the road. This is the worst case; a taller building would
+ * poke through the plane at that corner.
+ */
+export function heightPlaneLimitM(
+  plot: Polygon,
+  footprint: Polygon | null,
+  frontEdgeIndex: number,
+  roadWidthM: number,
+): number {
+  if (!footprint) return 0
+  const plane = createHeightPlane(plot, frontEdgeIndex, roadWidthM)
+  const built = openRing(footprint.coordinates[0] ?? [])
+  if (!plane || built.length < 3) return 0
+  return Math.max(0, Math.min(...built.map((point) => plane(point[0], point[1]))))
 }

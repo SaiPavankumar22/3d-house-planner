@@ -58,7 +58,10 @@ export type FeasibilityResult = {
   appliedRearSetbackM: number
   heightLimitM: number
   selectedHeightM: number
+  /** Tallest whole-floor height the verified height plane allows. Default height. */
   achievableHeightM: number
+  /** Height the reported (not verified) FAR would allow; shown beside the verified one. */
+  farLimitedHeightM: number
   floorHeightM: number
   floorCount: number
   gfaMaxM2: number

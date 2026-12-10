@@ -36,9 +36,13 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
   const floorsByHeight = Math.max(0, Math.floor(heightLimitM / floorHeightM))
   const floorsByFar =
     footprintAreaM2 > 0.5 ? Math.floor(gfaMaxM2 / footprintAreaM2) : 0
-  const maxFloorCount =
-    footprint2d == null ? 0 : Math.max(0, Math.min(floorsByHeight, floorsByFar))
+  // Default envelope uses the verified height plane only (MR 55 Cl. 44-46). The FAR in the
+  // rules is reported, not verified, so the height it would allow is shown separately.
+  const maxFloorCount = footprint2d == null ? 0 : floorsByHeight
   const achievableHeightM = maxFloorCount * floorHeightM
+  const farLimitedFloorCount =
+    footprint2d == null ? 0 : Math.max(0, Math.min(floorsByHeight, floorsByFar))
+  const farLimitedHeightM = farLimitedFloorCount * floorHeightM
   const requestedHeightM = input.buildingHeightM ?? achievableHeightM
   const floorCount =
     footprint2d == null
@@ -76,6 +80,7 @@ export function runFeasibility(input: FeasibilityInput, rules: ZoneRules): Feasi
     heightLimitM,
     selectedHeightM,
     achievableHeightM,
+    farLimitedHeightM,
     floorHeightM,
     floorCount,
     gfaMaxM2,

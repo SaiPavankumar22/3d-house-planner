@@ -236,8 +236,32 @@
   background: #fff4ec;
 }
 
-.map-hint.context {
-  bottom: 2.6rem;
+.map-hints {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 2.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  max-width: calc(100% - 5rem);
+  pointer-events: none;
+}
+
+.map-hints .map-hint {
+  position: static;
+  pointer-events: auto;
+}
+
+.map-hint-action {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid #c45c26;
+  border-radius: 5px;
+  background: #fff;
+  color: #7a3414;
+  font: inherit;
+  cursor: pointer;
 }
 
 .map-disclaimer {

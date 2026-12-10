@@ -19,11 +19,17 @@ import {
 } from '../geo/plotMetrics'
 import {
   centerInsideCache,
+  clearOsmCache,
   emptyBuildings,
   excludeBuildingsInsidePlot,
   loadOsmBuildings,
+  type OsmLoadInfo,
 } from '../data/osmCache'
-import { createEnvelopeLayer, type EnvelopeLayerHandle } from '../layers/threeEnvelope'
+import {
+  createEnvelopeLayer,
+  type EnvelopeLayerHandle,
+  type HeightPlaneFn,
+} from '../layers/threeEnvelope'
 import type { BuildingLook, FrontEdge } from '../layers/buildingLooks'
 
 export type ContextStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -32,24 +38,37 @@ export type DrawToolMode = 'polygon' | 'select' | 'front-edge'
 export type ViewMode = 'envelope' | 'massing' | 'both'
 export type CameraPreset = 'top' | 'street' | 'front' | 'side' | 'free'
 
+/** A new `nonce` re-runs the camera move even when the preset is unchanged. */
+export type CameraRequest = {
+  preset: CameraPreset
+  nonce: number
+  /** Move to the plot even for the free preset (used when a plot is finished). */
+  focusPlot?: boolean
+}
+
 type MapViewProps = {
   studyArea: StudyAreaBounds
   lup: LupFeatureCollection | null
+  /** The finished plot as drawn (used to hide OSM buildings and draw the front edge). */
+  plot: Polygon | null
   footprint: Polygon | null
   envelopeHeightM: number
   designFootprint: Polygon | null
   designHeightM: number
   designColor: string
   viewMode: ViewMode
-  cameraPreset: CameraPreset
+  cameraRequest: CameraRequest
   buildingLook: BuildingLook
   designFrontEdge: FrontEdge
-  onContextStatus?: (status: ContextStatus) => void
+  /** Sloped MR 55 height plane drawn over the buildable footprint (envelope views). */
+  heightPlane: HeightPlaneFn | null
+  onContextStatus?: (status: ContextStatus, info?: OsmLoadInfo) => void
+  onDrawingChange?: (drawing: boolean) => void
   toolMode: DrawToolMode
   frontEdgeIndex: number | null
   onPlotChange: (plot: Polygon | null, areaM2: number | null) => void
   onFrontEdgeChange: (edgeIndex: number | null) => void
-  onDrawReady?: (api: { clear: () => void }) => void
+  onDrawReady?: (api: { clear: () => void; retryContext: () => void }) => void
 }
 
 const FRONT_SOURCE = 'front-edge-source'
@@ -70,16 +89,19 @@ const FREE_STYLE = 'https://tiles.openfreemap.org/styles/bright'
 export function MapView({
   studyArea,
   lup,
+  plot,
   footprint,
   envelopeHeightM,
   designFootprint,
   designHeightM,
   designColor,
   viewMode,
-  cameraPreset,
+  cameraRequest,
   buildingLook,
   designFrontEdge,
+  heightPlane,
   onContextStatus,
+  onDrawingChange,
   toolMode,
   frontEdgeIndex,
   onPlotChange,
@@ -97,6 +119,7 @@ export function MapView({
   const osmDataRef = useRef<FeatureCollection<Polygon>>(emptyBuildings())
   const envelopeRef = useRef<EnvelopeLayerHandle | null>(null)
   const onContextStatusRef = useRef(onContextStatus)
+  const onDrawingChangeRef = useRef(onDrawingChange)
 
   useEffect(() => {
     toolModeRef.current = toolMode
@@ -104,7 +127,8 @@ export function MapView({
     onFrontEdgeChangeRef.current = onFrontEdgeChange
     lupRef.current = lup
     onContextStatusRef.current = onContextStatus
-  }, [toolMode, onPlotChange, onFrontEdgeChange, lup, onContextStatus])
+    onDrawingChangeRef.current = onDrawingChange
+  }, [toolMode, onPlotChange, onFrontEdgeChange, lup, onContextStatus, onDrawingChange])
 
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return
@@ -171,18 +195,22 @@ export function MapView({
         east: bounds.getEast(),
         north: bounds.getNorth(),
       })
-        .then(({ data }) => {
+        .then(({ data, info }) => {
           if (requestId !== contextRequest) return
           const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
           if (!source) return
           osmDataRef.current = data
           source.setData(excludeBuildingsInsidePlot(data, plotRef.current))
-          onContextStatusRef.current?.('ready')
+          onContextStatusRef.current?.('ready', info)
         })
         .catch(() => {
           if (requestId !== contextRequest) return
           onContextStatusRef.current?.('error')
         })
+    }
+    const retryContext = () => {
+      clearOsmCache()
+      refreshContext()
     }
 
     const syncPlotFromSnapshot = () => {
@@ -191,7 +219,15 @@ export function MapView({
         (f) => f.geometry.type === 'Polygon' && f.properties?.mode === 'polygon',
       ) as Feature<Polygon> | undefined
 
-      if (!poly) {
+      // A polygon that is still being drawn has a moving cursor vertex. It is not a
+      // plot yet, so do not run zone lookup or feasibility on it.
+      if (poly?.properties?.currentlyDrawing) {
+        onDrawingChangeRef.current?.(true)
+        return
+      }
+      onDrawingChangeRef.current?.(false)
+
+      if (!poly || distinctVertexCount(poly.geometry) < 3) {
         plotRef.current = null
         onPlotChangeRef.current(null, null)
         onFrontEdgeChangeRef.current(null)
@@ -282,7 +318,7 @@ export function MapView({
             '#858a84',
           ],
           'fill-extrusion-height': ['coalesce', ['get', 'height'], 10],
-          'fill-extrusion-base': 0,
+          'fill-extrusion-base': ['coalesce', ['get', 'minHeight'], 0],
           'fill-extrusion-opacity': 0.9,
         },
       })
@@ -339,13 +375,18 @@ export function MapView({
           ])
           syncPlotFromSnapshot()
         }
+        ;(window as unknown as { __pickEdge?: (index: number) => void }).__pickEdge = (index) => {
+          onFrontEdgeChangeRef.current(index)
+        }
       }
 
       onDrawReady?.({
+        retryContext,
         clear: () => {
           const ids = draw.getSnapshot().map((f) => f.id).filter(Boolean) as (string | number)[]
           if (ids.length) draw.removeFeatures(ids)
           plotRef.current = null
+          onDrawingChangeRef.current?.(false)
           onPlotChangeRef.current(null, null)
           onFrontEdgeChangeRef.current(null)
           updateFrontEdgeLayer(map, null)
@@ -373,7 +414,6 @@ export function MapView({
       if (ringEdgeCount(ring) === 0) return
       const edge = nearestEdgeIndex(ring, [e.lngLat.lng, e.lngLat.lat])
       onFrontEdgeChangeRef.current(edge)
-      updateFrontEdgeLayer(map, frontEdgeFeature(plot, edge))
     }
 
     map.on('click', onMapClick)
@@ -415,24 +455,25 @@ export function MapView({
     }
   }, [toolMode])
 
+  // Highlight the chosen road edge; follows the plot when it is edited.
   useEffect(() => {
     const map = mapRef.current
-    const plot = plotRef.current
     if (!map?.getSource(FRONT_SOURCE)) return
     if (plot == null || frontEdgeIndex == null) {
       updateFrontEdgeLayer(map, null)
       return
     }
     updateFrontEdgeLayer(map, frontEdgeFeature(plot, frontEdgeIndex))
-  }, [frontEdgeIndex])
+  }, [plot, frontEdgeIndex])
 
+  // Hide every OSM building that touches the drawn plot, including the setback band.
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
     const source = map.getSource(OSM_SOURCE) as GeoJSONSource | undefined
     if (!source) return
-    source.setData(excludeBuildingsInsidePlot(osmDataRef.current, footprint))
-  }, [footprint])
+    source.setData(excludeBuildingsInsidePlot(osmDataRef.current, plot))
+  }, [plot])
 
   useEffect(() => {
     const map = mapRef.current
@@ -455,6 +496,10 @@ export function MapView({
   }, [designFrontEdge])
 
   useEffect(() => {
+    envelopeRef.current?.setHeightPlane(heightPlane)
+  }, [heightPlane])
+
+  useEffect(() => {
     envelopeRef.current?.setLook(buildingLook)
   }, [buildingLook])
 
@@ -464,15 +509,17 @@ export function MapView({
 
   useEffect(() => {
     const map = mapRef.current
-    if (!map || cameraPreset === 'free') return
+    if (!map) return
+    const { preset, focusPlot } = cameraRequest
     const camera: Record<Exclude<CameraPreset, 'free'>, { pitch: number; bearing: number }> = {
       top: { pitch: 0, bearing: 0 },
       street: { pitch: 65, bearing: 0 },
       front: { pitch: 45, bearing: 0 },
       side: { pitch: 45, bearing: 90 },
     }
-    const plot = plotRef.current
-    const ring = plot?.coordinates[0] ?? []
+    if (preset === 'free' && !focusPlot) return
+    const currentPlot = plotRef.current
+    const ring = currentPlot?.coordinates[0] ?? []
     const target =
       ring.length > 2
         ? ([
@@ -481,12 +528,12 @@ export function MapView({
           ] as [number, number])
         : null
     map.easeTo({
-      ...camera[cameraPreset],
+      ...(preset === 'free' ? {} : camera[preset]),
       ...(target ? { center: target, zoom: Math.max(map.getZoom(), 18.3) } : {}),
       duration: 700,
       easing: (value) => value * (2 - value),
     })
-  }, [cameraPreset])
+  }, [cameraRequest])
 
   useEffect(() => {
     const map = mapRef.current
@@ -502,6 +549,12 @@ export function MapView({
   }, [footprint])
 
   return <div ref={containerRef} className="map-canvas" />
+}
+
+function distinctVertexCount(polygon: Polygon): number {
+  const ring = polygon.coordinates[0] ?? []
+  const keys = new Set(ring.map(([x, y]) => `${x.toFixed(8)},${y.toFixed(8)}`))
+  return keys.size
 }
 
 function updateFrontEdgeLayer(

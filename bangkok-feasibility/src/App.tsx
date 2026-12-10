@@ -6,6 +6,7 @@ import { EnvelopePanel } from './components/EnvelopePanel'
 import {
   MapView,
   type CameraPreset,
+  type CameraRequest,
   type ContextStatus,
   type DrawToolMode,
   type ViewMode,
@@ -21,7 +22,13 @@ import type { StudyAreaBounds, ZoneRules } from './types/rules'
 import type { LupFeatureCollection } from './types/zone'
 import { t, type Language } from './i18n'
 import type { BuildingLook, FrontEdge } from './layers/buildingLooks'
+import { createHeightPlane } from './engine/setbacks'
+import type { OsmLoadInfo } from './data/osmCache'
+import { edgeCoords, rematchFrontEdge, type EdgeCoords } from './geo/plotMetrics'
 import './App.css'
+
+/** The road edge is stored by its coordinates so it survives plot edits. */
+type ChosenEdge = { index: number; coords: EdgeCoords }
 
 function App() {
   const [studyArea, setStudyArea] = useState<StudyAreaBounds | null>(null)
@@ -31,17 +38,30 @@ function App() {
   const [toolMode, setToolMode] = useState<DrawToolMode>('polygon')
   const [plot, setPlot] = useState<Polygon | null>(null)
   const [areaM2, setAreaM2] = useState<number | null>(null)
-  const [frontEdgeIndex, setFrontEdgeIndex] = useState<number | null>(null)
+  const [frontEdge, setFrontEdge] = useState<ChosenEdge | null>(null)
+  const [edgeLost, setEdgeLost] = useState(false)
+  const [drawing, setDrawing] = useState(false)
+  const frontEdgeIndex = frontEdge?.index ?? null
   const [roadWidthM, setRoadWidthM] = useState(12)
   const [buildingHeightM, setBuildingHeightM] = useState<number | null>(null)
   const [buildingType, setBuildingType] = useState<BuildingType>('condo')
   const [designId, setDesignId] = useState<DesignId>('slab')
   const [viewMode, setViewMode] = useState<ViewMode>('massing')
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('street')
+  const [cameraRequest, setCameraRequest] = useState<CameraRequest>({ preset: 'street', nonce: 0 })
+  const cameraPreset = cameraRequest.preset
+  const requestCamera = useCallback((preset: CameraPreset) => {
+    setCameraRequest((prev) => ({ preset, nonce: prev.nonce + 1 }))
+  }, [])
   const [buildingLook, setBuildingLook] = useState<BuildingLook>('apartment')
   const [language, setLanguage] = useState<Language>('en')
   const [contextStatus, setContextStatus] = useState<ContextStatus>('idle')
+  const [contextInfo, setContextInfo] = useState<OsmLoadInfo | null>(null)
   const clearDrawRef = useRef<(() => void) | null>(null)
+  const retryContextRef = useRef<(() => void) | null>(null)
+  const onContextStatus = useCallback((status: ContextStatus, info?: OsmLoadInfo) => {
+    setContextStatus(status)
+    setContextInfo(status === 'ready' ? (info ?? null) : null)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -80,10 +100,12 @@ function App() {
       : null
 
   const feasibilityInput = useMemo<FeasibilityInput | null>(() => {
-    if (!plot || lookup.status !== 'inside' || !lookup.zoneCode) return null
+    // No road edge, no front-dependent result: never assume edge 0 is the road.
+    if (!plot || frontEdgeIndex == null) return null
+    if (lookup.status !== 'inside' || !lookup.zoneCode) return null
     return {
       plot,
-      frontEdgeIndex: frontEdgeIndex ?? 0,
+      frontEdgeIndex,
       roadReserveWidthM: roadWidthM,
       buildingType,
       ...(buildingHeightM == null ? {} : { buildingHeightM }),
@@ -96,11 +118,16 @@ function App() {
     result?.designs.find((design) => design.id === designId) ?? result?.designs[0] ?? null
   const designFrontEdge = useMemo<FrontEdge>(() => {
     const ring = plot?.coordinates[0]
-    if (!ring || ring.length < 4) return null
-    const count = ring.length - 1
-    const index = (((frontEdgeIndex ?? 0) % count) + count) % count
-    return [ring[index], ring[index + 1]]
+    if (!ring || frontEdgeIndex == null) return null
+    return edgeCoords(ring, frontEdgeIndex)
   }, [plot, frontEdgeIndex])
+  const heightPlane = useMemo(
+    () =>
+      plot && frontEdgeIndex != null && result?.footprint2d
+        ? createHeightPlane(plot, frontEdgeIndex, roadWidthM)
+        : null,
+    [plot, frontEdgeIndex, roadWidthM, result?.footprint2d],
+  )
   const changeBuildingType = useCallback((type: BuildingType) => {
     setBuildingType(type)
     setBuildingLook(type === 'condo' ? 'apartment' : type === 'house' ? 'house' : 'shophouse')
@@ -110,10 +137,51 @@ function App() {
     setBuildingType(look === 'apartment' ? 'condo' : look === 'house' ? 'house' : 'shop')
   }, [])
 
-  const onPlotChange = useCallback((next: Polygon | null, nextArea: number | null) => {
-    setPlot(next)
-    setAreaM2(nextArea)
-    if (!next) setFrontEdgeIndex(null)
+  const plotRef = useRef<Polygon | null>(null)
+  const frontEdgeRef = useRef<ChosenEdge | null>(null)
+
+  const onPlotChange = useCallback(
+    (next: Polygon | null, nextArea: number | null) => {
+      const previousPlot = plotRef.current
+      plotRef.current = next
+      setPlot(next)
+      setAreaM2(nextArea)
+
+      if (!next) {
+        frontEdgeRef.current = null
+        setFrontEdge(null)
+        setEdgeLost(false)
+        setBuildingHeightM(null)
+        return
+      }
+
+      // First finished polygon: ask for the road edge and fly to the plot.
+      if (!previousPlot) {
+        setToolMode('front-edge')
+        setCameraRequest((prev) => ({ preset: prev.preset, nonce: prev.nonce + 1, focusPlot: true }))
+        return
+      }
+
+      // Plot edited: keep following the road edge, or drop it if it no longer matches.
+      const previousEdge = frontEdgeRef.current
+      if (previousEdge) {
+        const matched = rematchFrontEdge(next.coordinates[0], previousEdge.coords)
+        frontEdgeRef.current = matched
+        setFrontEdge(matched)
+        setEdgeLost(matched == null)
+      }
+    },
+    [],
+  )
+
+  const onFrontEdgeChange = useCallback((edgeIndex: number | null) => {
+    const ring = plotRef.current?.coordinates[0]
+    const coords = ring && edgeIndex != null ? edgeCoords(ring, edgeIndex) : null
+    const chosen = coords && edgeIndex != null ? { index: edgeIndex, coords } : null
+    frontEdgeRef.current = chosen
+    setFrontEdge(chosen)
+    setEdgeLost(false)
+    if (chosen) setToolMode((mode) => (mode === 'front-edge' ? 'select' : mode))
   }, [])
 
   const onClear = useCallback(() => {
@@ -159,7 +227,7 @@ function App() {
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         cameraPreset={cameraPreset}
-        onCameraPresetChange={setCameraPreset}
+        onCameraPresetChange={requestCamera}
         buildingLook={buildingLook}
         onBuildingLookChange={changeBuildingLook}
         buildingHeightM={buildingHeightM ?? result?.selectedHeightM ?? 3}
@@ -181,22 +249,26 @@ function App() {
             <MapView
               studyArea={studyArea}
               lup={lup}
+              plot={plot}
               footprint={result?.footprint2d ?? null}
               envelopeHeightM={result?.achievableHeightM ?? 0}
               designFootprint={selectedDesign?.footprint2d ?? null}
               designHeightM={selectedDesign?.heightM ?? 0}
               designColor={selectedDesign?.color ?? '#1d6f5c'}
               viewMode={viewMode}
-              cameraPreset={cameraPreset}
+              cameraRequest={cameraRequest}
               buildingLook={buildingLook}
               designFrontEdge={designFrontEdge}
-              onContextStatus={setContextStatus}
+              heightPlane={heightPlane}
+              onContextStatus={onContextStatus}
+              onDrawingChange={setDrawing}
               toolMode={toolMode}
               frontEdgeIndex={frontEdgeIndex}
               onPlotChange={onPlotChange}
-              onFrontEdgeChange={setFrontEdgeIndex}
+              onFrontEdgeChange={onFrontEdgeChange}
               onDrawReady={(api) => {
                 clearDrawRef.current = api.clear
+                retryContextRef.current = api.retryContext
               }}
             />
           ) : (
@@ -204,21 +276,36 @@ function App() {
               {loadError ?? 'Loading study area…'}
             </div>
           )}
-          {toolMode === 'front-edge' && plot ? (
-            <p className="map-hint">{t(language, 'edgeHint')}</p>
-          ) : null}
-          {lookup.status === 'outside' ? (
-            <p className="map-hint warn">{t(language, 'outsideHint')}</p>
-          ) : null}
-          {contextStatus === 'loading' ? (
-            <p className="map-hint context">{t(language, 'loadingContext')}</p>
-          ) : null}
-          {contextStatus === 'error' ? (
-            <p className="map-hint warn">{t(language, 'contextError')}</p>
-          ) : null}
-          {contextStatus === 'ready' ? (
-            <p className="map-hint context">{t(language, 'contextReady')}</p>
-          ) : null}
+          <div className="map-hints">
+            {drawing ? <p className="map-hint">{t(language, 'drawingHint')}</p> : null}
+            {toolMode === 'front-edge' && plot ? (
+              <p className="map-hint">{t(language, 'edgeHint')}</p>
+            ) : null}
+            {edgeLost ? <p className="map-hint warn">{t(language, 'edgeLost')}</p> : null}
+            {lookup.status === 'outside' ? (
+              <p className="map-hint warn">{t(language, 'outsideHint')}</p>
+            ) : null}
+            {contextStatus === 'loading' ? (
+              <p className="map-hint context">{t(language, 'loadingContext')}</p>
+            ) : null}
+            {contextStatus === 'error' ? (
+              <p className="map-hint warn">
+                {t(language, 'contextError')}{' '}
+                <button type="button" className="map-hint-action" onClick={() => retryContextRef.current?.()}>
+                  {t(language, 'retry')}
+                </button>
+              </p>
+            ) : null}
+            {contextStatus === 'ready' ? (
+              <p className="map-hint context">
+                {contextInfo?.truncated
+                  ? t(language, 'contextCapped')
+                      .replace('{loaded}', String(contextInfo.loaded))
+                      .replace('{total}', String(contextInfo.total))
+                  : t(language, 'contextReady')}
+              </p>
+            ) : null}
+          </div>
           <p className="map-disclaimer">
             {t(language, 'disclaimer')}
           </p>
@@ -232,7 +319,12 @@ function App() {
             frontEdgeIndex={frontEdgeIndex}
             buildingType={buildingType}
           />
-          <EnvelopePanel result={result} pending={lookup.status !== 'outside'} language={language} />
+          <EnvelopePanel
+            result={result}
+            pending={lookup.status !== 'outside'}
+            awaitingEdge={plot != null && lookup.status === 'inside' && frontEdgeIndex == null}
+            language={language}
+          />
           <DesignCards
             designs={result?.designs ?? null}
             selectedId={designId}

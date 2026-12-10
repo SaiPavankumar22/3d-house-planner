@@ -10,15 +10,19 @@ import {
   Camera,
   Color,
   DirectionalLight,
+  DoubleSide,
+  EdgesGeometry,
   ExtrudeGeometry,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
   LineSegments,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
   Scene,
   Shape,
+  ShapeGeometry,
   Vector3,
   WebGLRenderer,
 } from 'three'
@@ -30,10 +34,14 @@ export type EnvelopeLayerHandle = CustomLayerInterface & {
   setDesign: (footprint: Polygon | null, heightM: number, color: string) => void
   setLook: (look: BuildingLook) => void
   setFrontEdge: (edge: FrontEdge) => void
+  setHeightPlane: (plane: HeightPlaneFn | null) => void
   setViewMode: (mode: ViewMode) => void
 }
 
 export type ViewMode = 'envelope' | 'massing' | 'both'
+
+/** MR 55 height plane: allowed height (m) at a lng/lat. */
+export type HeightPlaneFn = (lng: number, lat: number) => number
 
 const M_PER_DEG_LAT = 110540
 
@@ -49,6 +57,8 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
   let renderer: WebGLRenderer | null = null
   let mesh: Mesh | null = null
   let designMesh: Group | null = null
+  let planeGroup: Group | null = null
+  let pendingPlane: HeightPlaneFn | null = null
   let originLng = map.getCenter().lng
   let originLat = map.getCenter().lat
   let designOriginLng = originLng
@@ -88,6 +98,11 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       if (!Array.isArray(material)) material.dispose()
       mesh = null
     }
+    if (planeGroup) {
+      scene.remove(planeGroup)
+      disposeObject(planeGroup)
+      planeGroup = null
+    }
 
     if (!pendingFootprint || pendingHeight <= 0) {
       map.triggerRepaint()
@@ -105,6 +120,13 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
     mesh.position.z = 0.1
     mesh.visible = pendingViewMode !== 'massing'
     scene.add(mesh)
+    if (pendingPlane) {
+      planeGroup = buildHeightPlane(pendingFootprint, pendingPlane, built.originLng, built.originLat)
+      if (planeGroup) {
+        planeGroup.visible = pendingViewMode !== 'massing'
+        scene.add(planeGroup)
+      }
+    }
     positionDesign()
     map.triggerRepaint()
   }
@@ -167,6 +189,10 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
         disposeObject(designMesh)
         designMesh = null
       }
+      if (planeGroup) {
+        disposeObject(planeGroup)
+        planeGroup = null
+      }
       renderer?.dispose()
       renderer = null
       added = false
@@ -190,9 +216,14 @@ export function createEnvelopeLayer(map: MapLibreMap): EnvelopeLayerHandle {
       pendingFrontEdge = edge
       applyDesign()
     },
+    setHeightPlane(plane) {
+      pendingPlane = plane
+      apply()
+    },
     setViewMode(mode) {
       pendingViewMode = mode
       if (mesh) mesh.visible = mode !== 'massing'
+      if (planeGroup) planeGroup.visible = mode !== 'massing'
       if (designMesh) designMesh.visible = mode !== 'envelope'
       map.triggerRepaint()
     },
@@ -254,6 +285,61 @@ function buildExtrusion(
     opacity,
   })
   return { mesh: new Mesh(geometry, material), originLng, originLat }
+}
+
+/**
+ * The MR 55 height plane over the buildable footprint: a sloped translucent surface
+ * whose height at every point is 2 x the distance to the opposite road boundary.
+ * The plane is linear, so the height at each footprint vertex is exact.
+ */
+function buildHeightPlane(
+  footprint: Polygon,
+  plane: HeightPlaneFn,
+  originLng: number,
+  originLat: number,
+): Group | null {
+  const normalized = normalizePolygonWinding(footprint)
+  const ring = openRing(normalized.coordinates[0] ?? [])
+  if (ring.length < 3) return null
+
+  const metersPerDegLng = 111320 * Math.cos((originLat * Math.PI) / 180)
+  const shape = new Shape()
+  ring.forEach((point, index) => {
+    const east = (point[0] - originLng) * metersPerDegLng
+    const north = (point[1] - originLat) * M_PER_DEG_LAT
+    if (index === 0) shape.moveTo(east, north)
+    else shape.lineTo(east, north)
+  })
+
+  const geometry = new ShapeGeometry(shape)
+  const positions = geometry.attributes.position
+  for (let i = 0; i < positions.count; i++) {
+    const lng = originLng + positions.getX(i) / metersPerDegLng
+    const lat = originLat + positions.getY(i) / M_PER_DEG_LAT
+    positions.setZ(i, plane(lng, lat))
+  }
+  positions.needsUpdate = true
+  geometry.computeVertexNormals()
+
+  const surface = new Mesh(
+    geometry,
+    new MeshStandardMaterial({
+      color: new Color('#3a7bd5'),
+      roughness: 0.7,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.26,
+      side: DoubleSide,
+      depthWrite: false,
+    }),
+  )
+  const outline = new LineSegments(
+    new EdgesGeometry(geometry),
+    new LineBasicMaterial({ color: '#2457a6', transparent: true, opacity: 0.9 }),
+  )
+  const group = new Group()
+  group.add(surface, outline)
+  return group
 }
 
 function disposeObject(object: Group): void {

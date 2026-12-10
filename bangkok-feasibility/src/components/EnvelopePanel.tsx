@@ -4,6 +4,8 @@ import { t, type Language } from '../i18n'
 type EnvelopePanelProps = {
   result: FeasibilityResult | null
   pending: boolean
+  /** Plot is inside the zone but no road edge has been picked yet. */
+  awaitingEdge?: boolean
   language: Language
 }
 
@@ -11,15 +13,17 @@ function meters(value: number): string {
   return `${Math.round(value).toLocaleString()} m²`
 }
 
-export function EnvelopePanel({ result, pending, language }: EnvelopePanelProps) {
+export function EnvelopePanel({ result, pending, awaitingEdge, language }: EnvelopePanelProps) {
   if (!result) {
     return (
       <section className="envelope">
         <h2>{t(language, 'envelope')}</h2>
         <p className="muted">
-          {pending
-            ? t(language, 'drawToCompute')
-            : t(language, 'outsideNoEnvelope')}
+          {awaitingEdge
+            ? t(language, 'pickEdgeToCompute')
+            : pending
+              ? t(language, 'drawToCompute')
+              : t(language, 'outsideNoEnvelope')}
         </p>
       </section>
     )
@@ -61,7 +65,17 @@ export function EnvelopePanel({ result, pending, language }: EnvelopePanelProps)
         </div>
         <div>
           <dt>{t(language, 'heightCap')}</dt>
-          <dd>{result.heightLimitM} m</dd>
+          <dd>
+            {result.heightLimitM} m
+            <span className="stat-note"> · {Math.round(result.achievableHeightM / result.floorHeightM)} {t(language, 'floors')}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>{t(language, 'farLimitedHeight')}</dt>
+          <dd>
+            <span className="reported">{t(language, 'reportedNotVerified')}</span>
+            <span className="stat-note"> {result.farLimitedHeightM} m</span>
+          </dd>
         </div>
         <div>
           <dt>{t(language, 'floors')}</dt>

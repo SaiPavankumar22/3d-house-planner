@@ -5,6 +5,12 @@ Rule: do not add or change any legal value. Anything not supplied stays "not tra
 
 Verification gate after every phase: `npm run lint`, `npm run build`, `npx tsx scripts/check-engine.ts`, then a browser check with `window.__drawPlot` (dev only).
 
+## Status
+
+- Phase 1 (B1 to B5): done and pushed in `26258e6`.
+- Phase 2 (B6 to B14): done, see the notes under the Phase 2 table. Not yet pushed.
+- Phase 3 (L1 to L6): not started.
+
 ## Phase 1: wrong information on screen (do first)
 
 | ID | Bug | Fix | Files | Done when |
@@ -28,6 +34,18 @@ Verification gate after every phase: `npm run lint`, `npm run build`, `npx tsx s
 | B12 | Camera preset does nothing when already active, no fly-to on new plot. | Re-run on every click and on first plot completion. | `MapView.tsx`, `App.tsx` | Clicking Street twice re-centres. |
 | B13 | Height slider and label disagree, height not reset on clear. | Set `min` and `step` to the floor height, round to whole floors, reset `buildingHeightM` on clear. | `DrawToolbar.tsx`, `App.tsx` | Slider value equals the label at every step. |
 | B14 | Default height is driven by the reported FAR. | Default to the verified height-plane limit, show FAR-limited height as a separate reported value. | `runFeasibility.ts`, `EnvelopePanel.tsx` | Default envelope uses verified rules only; reported FAR is shown beside it. |
+
+### Phase 2 implementation notes
+
+- B6: `MapView` now gets the drawn `plot`; OSM buildings that touch the plot are hidden, including the setback band.
+- B7: a polygon with `currentlyDrawing` or fewer than 3 distinct vertices is not passed on. A "Drawing…" hint shows meanwhile.
+- B8: all three Overpass mirrors are tried in parallel with a 10 s abort each, one retry with backoff, relations and `building:part` are loaded (a building with parts is drawn from its parts), the nearest 500 are kept and "N of M" is shown when capped, with a Retry button. Courtyards (inner rings) of relations are not cut out.
+- B9: the road edge is stored by coordinates and re-matched after every edit; it is dropped with a message if no edge matches.
+- B10: no road edge means no front-dependent result. The app switches to "Pick front edge" after the plot is finished and the Envelope panel says the road edge is not chosen.
+- B11: `createHeightPlane` gives the MR 55 plane at any point; it is drawn as a sloped surface over the footprint in Envelope and Both views. For a uniform-height building the flat cap (plane at the corner nearest the road) is the exact worst case, so it stays as the limit.
+- B12: camera presets use a request counter, so clicking the active preset re-centres; finishing a plot flies to it.
+- B13: the height slider works in whole floors, so value, label and model agree; clearing the plot resets the height.
+- B14: the default height is the verified height-plane limit. The height the reported FAR would allow is shown beside it as "reported, not verified". Slab and tower are no longer shrunk by the reported FAR (a 20 m road now reaches the high-rise trigger, with its road check "not transcribed").
 
 ## Phase 3: cleanup and quality
 

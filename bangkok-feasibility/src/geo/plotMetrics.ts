@@ -68,6 +68,60 @@ function pointToSegmentDistance(
   return Math.hypot(px - qx, py - qy)
 }
 
+/** Two ring vertices (lng/lat) that describe one plot edge. */
+export type EdgeCoords = [Position, Position]
+
+export function edgeCoords(ring: Position[], edgeIndex: number): EdgeCoords | null {
+  const n = ringEdgeCount(ring)
+  if (n === 0 || edgeIndex < 0 || edgeIndex >= n) return null
+  return [ring[edgeIndex], ring[edgeIndex + 1]]
+}
+
+const M_PER_DEG_LAT = 110_574
+const M_PER_DEG_LNG_AT_EQUATOR = 111_320
+
+/** Local metres relative to a reference latitude; fine for plot-sized distances. */
+function toMetres(point: Position, refLat: number): [number, number] {
+  return [
+    point[0] * M_PER_DEG_LNG_AT_EQUATOR * Math.cos((refLat * Math.PI) / 180),
+    point[1] * M_PER_DEG_LAT,
+  ]
+}
+
+/**
+ * After the plot was edited, find which edge of the new ring is the previously
+ * chosen road edge. The old edge midpoint must lie close to exactly one new edge;
+ * if the edge moved too far (or was deleted) the choice is dropped (null) so the
+ * user picks it again instead of silently getting a different road edge.
+ */
+export function rematchFrontEdge(
+  ring: Position[],
+  previous: EdgeCoords,
+): { index: number; coords: EdgeCoords } | null {
+  const n = ringEdgeCount(ring)
+  if (n === 0) return null
+  const refLat = (previous[0][1] + previous[1][1]) / 2
+  const [ax, ay] = toMetres(previous[0], refLat)
+  const [bx, by] = toMetres(previous[1], refLat)
+  const mid: [number, number] = [(ax + bx) / 2, (ay + by) / 2]
+  const previousLength = Math.hypot(bx - ax, by - ay)
+  const tolerance = Math.max(8, previousLength * 0.25)
+
+  let best = -1
+  let bestDist = Number.POSITIVE_INFINITY
+  for (let i = 0; i < n; i++) {
+    const [cx, cy] = toMetres(ring[i], refLat)
+    const [dx, dy] = toMetres(ring[i + 1], refLat)
+    const dist = pointToSegmentDistance(mid[0], mid[1], cx, cy, dx, dy)
+    if (dist < bestDist) {
+      bestDist = dist
+      best = i
+    }
+  }
+  if (best < 0 || bestDist > tolerance) return null
+  return { index: best, coords: [ring[best], ring[best + 1]] }
+}
+
 export function frontEdgeFeature(
   polygon: Polygon,
   edgeIndex: number,

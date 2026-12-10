@@ -27,6 +27,10 @@ type DrawToolbarProps = {
   language: Language
 }
 
+function roundMetres(value: number): number {
+  return Math.round(value * 10) / 10
+}
+
 export function DrawToolbar({
   mode,
   onModeChange,
@@ -50,6 +54,10 @@ export function DrawToolbar({
   onRoadWidthChange,
   language,
 }: DrawToolbarProps) {
+  const floorM = floorHeightM > 0 ? floorHeightM : 3
+  const floors = Math.max(1, Math.round(buildingHeightM / floorM))
+  const shownHeightM = roundMetres(floors * floorM)
+  const maxFloors = Math.max(floors, Math.ceil(((heightCapM ?? 60) + 30) / floorM))
   return (
     <div className="toolbar" aria-label={t(language, 'plotControls')}>
       <div className="toolbar-group">
@@ -139,20 +147,21 @@ export function DrawToolbar({
       </label>
       <label className="building-height" htmlFor="building-height">
         {t(language, 'buildingHeight')}
+        {/* The slider works in whole floors so the value, the label and the model always agree. */}
         <input
           id="building-height"
           type="range"
-          min={3}
-          max={Math.max(3, (heightCapM ?? 60) + 30)}
-          step={floorHeightM}
-          value={buildingHeightM}
-          onChange={(event) => onBuildingHeightChange(Number(event.target.value))}
-          aria-valuetext={`${buildingHeightM} metres`}
+          min={1}
+          max={maxFloors}
+          step={1}
+          value={floors}
+          onChange={(event) => onBuildingHeightChange(roundMetres(Number(event.target.value) * floorHeightM))}
+          aria-valuetext={`${shownHeightM} metres, ${floors} floors`}
         />
-        <strong>{buildingHeightM} m · {Math.round(buildingHeightM / floorHeightM)} {t(language, 'floors')}</strong>
-        {heightCapM != null && buildingHeightM > heightCapM ? (
+        <strong>{shownHeightM} m · {floors} {t(language, 'floors')}</strong>
+        {heightCapM != null && shownHeightM > heightCapM ? (
           <span className="fail">
-            {t(language, 'overCap')} ({buildingHeightM} m &gt; {heightCapM} m)
+            {t(language, 'overCap')} ({shownHeightM} m &gt; {roundMetres(heightCapM)} m)
           </span>
         ) : null}
       </label>
